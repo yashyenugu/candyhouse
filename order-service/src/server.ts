@@ -1,6 +1,7 @@
 import { App } from '@/app';
 import { ValidateEnv } from '@utils/validateEnv';
 import { OrderRoute } from './routes/order.route';
+import { ShipmentRoute } from './routes/shipment.route';
 import { connectDB } from './lib/mongoose';
 import { MONGO_URI } from './config';
 import { consumer, producer } from './lib/kafka';
@@ -30,7 +31,7 @@ const start = async () => {
     },
   });
 
-  const app = new App([new OrderRoute()]);
+  const app = new App([new OrderRoute(), new ShipmentRoute()]);
 
   app.listen();
 

@@ -22,7 +22,7 @@ import { useAppSelector } from "@/store/hooks";
 import NavLink from "../nav-link";
 import { useLoggedInUserQuery } from "@/api/user";
 import { Role } from "@/utils/types/user";
-import { LuLayoutDashboard, LuPlus } from "react-icons/lu";
+import { LuLayoutDashboard, LuPlus, LuTruck } from "react-icons/lu";
 
 const Navbar: React.FC = () => {
   const { isOpen, onOpen, onClose } = useDisclosure();
@@ -116,6 +116,12 @@ const Navbar: React.FC = () => {
                           href="/vendor/create"
                           label="Create"
                         />
+                        <NavLink
+                          isLoaded={!isLoading}
+                          icon={LuTruck}
+                          href="/vendor/shipments"
+                          label="Shipments"
+                        />
                       </>
                     )}
 
@@ -126,6 +132,12 @@ const Navbar: React.FC = () => {
                           icon={LuLayoutDashboard}
                           href="/admin/dashboard"
                           label="Dashboard"
+                        />
+                        <NavLink
+                          isLoaded={!isLoading}
+                          icon={LuTruck}
+                          href="/admin/inbound"
+                          label="Inbound"
                         />
                       </>
                     )}
