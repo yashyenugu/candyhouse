@@ -71,7 +71,9 @@ export const useLoginMutation = () => {
   };
 };
 
-export const useRegisterMutation = () => {
+const useSignupMutation = (
+  endpoint: "/users/register" | "/users/register-vendor"
+) => {
   const queryClient = useQueryClient();
   const toast = useToast();
   const router = useRouter();
@@ -83,7 +85,7 @@ export const useRegisterMutation = () => {
     any
   >({
     mutationFn: async (data) => {
-      const response = await axios.post(`/users/register`, data);
+      const response = await axios.post(endpoint, data);
 
       return response.data;
     },
@@ -122,6 +124,12 @@ export const useRegisterMutation = () => {
     isPending,
   };
 };
+
+// The endpoint decides the role of the new account; the client does not send one.
+export const useRegisterMutation = () => useSignupMutation("/users/register");
+
+export const useVendorRegisterMutation = () =>
+  useSignupMutation("/users/register-vendor");
 
 // const useLogoutMutation = () => {
 //   const queryClient = useQueryClient();

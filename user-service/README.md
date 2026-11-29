@@ -5,6 +5,7 @@
 - [Authentication](#authentication)
 - [Endpoints](#endpoints)
   - [/register](#register)
+  - [/register-vendor](#register-vendor)
   - [/login](#login)
   - [/verify](#verify)
 - [Swagger Documentation](#swagger-documentation)
@@ -19,7 +20,7 @@ Authorization: Bearer <jwt_token>
 ```
 
 **Authentication Requirements:**
-- **Public Endpoints**: `/register` (POST), `/login` (POST)
+- **Public Endpoints**: `/register` (POST), `/register-vendor` (POST), `/login` (POST)
 - **Protected Endpoints**: `/verify` (GET) - Requires valid JWT token
 
 ## Endpoints
@@ -28,8 +29,8 @@ Authorization: Bearer <jwt_token>
 
 #### `POST /register`
 
-- **Summary:** Register a new user account
-- **Description:** Creates a new user account and publishes user creation event to Kafka. Returns JWT token for immediate authentication.
+- **Summary:** Register a new customer account
+- **Description:** Creates a new account with the role `user` (a `role` in the body is ignored) and publishes user creation event to Kafka. Returns JWT token for immediate authentication.
 - **Authentication:** None required
 - **Request Body:**
   ```json
@@ -37,8 +38,7 @@ Authorization: Bearer <jwt_token>
     "name": "Jane Smith",
     "email": "jane.smith@example.com",
     "password": "mypassword123",
-    "confirmPassword": "mypassword123",
-    "role": "vendor"
+    "confirmPassword": "mypassword123"
   }
   ```
 - **Responses:**
@@ -52,7 +52,7 @@ Authorization: Bearer <jwt_token>
           "name": "jane smith",
           "email": "jane.smith@example.com",
           "appId": "user-123-uuid-456",
-          "role": "vendor",
+          "role": "user",
           "balance": 0,
           "totalRedeemedCoins": 0,
           "totalEarnedCoins": 0,
@@ -63,6 +63,16 @@ Authorization: Bearer <jwt_token>
       ```
   - `400`: Bad Request - User with email already exists or validation error
   - `500`: Internal Server Error
+
+### /register-vendor
+
+#### `POST /register-vendor`
+
+- **Summary:** Register a new vendor account
+- **Description:** Same request body, validation and responses as [`/register`](#register), but the account gets the role `vendor`.
+- **Authentication:** None required
+
+Admin accounts cannot be created over HTTP. Seed one with `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ADMIN_NAME` set, then run `yarn seed:admin`.
 
 ### /login
 

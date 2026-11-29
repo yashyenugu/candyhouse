@@ -6,6 +6,7 @@ import { loginInputSchema, registerInputSchema } from "../utils/schemas/user";
 const router = express.Router();
 
 router.post("/register", validate(registerInputSchema), userController.signup)
+router.post("/register-vendor", validate(registerInputSchema), userController.vendorSignup)
 router.post("/login", validate(loginInputSchema), userController.login);
 router.get("/verify", userController.getUser)
 
