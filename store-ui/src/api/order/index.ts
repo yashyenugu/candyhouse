@@ -167,6 +167,9 @@ export const useCancelOrderMutation = () => {
         });
       },
       onError(error) {
+        // The order may be cancelled even though the request failed (the refund did not start).
+        void queryClient.invalidateQueries({ queryKey: [ORDER_RQ.ORDER] });
+        void queryClient.invalidateQueries({ queryKey: [ORDER_RQ.PAGINATED_ORDERS] });
         toast({
           title: "Could not cancel the order",
           description: error?.response?.data?.message,

@@ -307,7 +307,9 @@ Illegal moves answer `400`; a legal move your role may not make answers `403`. `
 #### `POST /webhooks/stripe`
 
 - **Summary:** Stripe webhook handler
-- **Description:** Handles Stripe webhook events, particularly payment_intent.succeeded for automatic order processing with inventory validation and refund capability.
+- **Description:** `charge.refunded` (full refunds) marks a cancelled order `refunded`. `payment_intent.payment_failed` cancels and restocks an order that is still `placed`, after checking the payment's current state with Stripe. Other events are acknowledged and ignored. Each event is handled once.
+- **Refunds:** cancelling an order starts the refund and the order becomes `refund_pending`. If Stripe refuses, it stays `cancelled` and an admin can retry with `{ "to": "refund_pending" }`.
+- Requires `STRIPE_WEBHOOK_SECRET`; without it the route answers `503`.
 - **Authentication:** No authentication required (Stripe signature validation)
 - **Request Body:** Stripe webhook event payload
 - **Responses:**

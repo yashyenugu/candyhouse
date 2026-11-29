@@ -32,9 +32,7 @@ export const ADMIN_ACTIONS: Record<Status, { to: Status; label: string }[]> = {
   ],
   [Status.Shipped]: [{ to: Status.Delivered, label: "Mark delivered" }],
   [Status.Delivered]: [],
-  [Status.Cancelled]: [
-    { to: Status.RefundPending, label: "Mark refund pending" },
-  ],
+  [Status.Cancelled]: [{ to: Status.RefundPending, label: "Retry refund" }],
   [Status.RefundPending]: [{ to: Status.Refunded, label: "Mark refunded" }],
   [Status.Refunded]: [],
 };

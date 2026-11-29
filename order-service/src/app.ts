@@ -47,6 +47,8 @@ export class App {
     this.app.use(hpp());
     this.app.use(helmet());
     this.app.use(compression());
+    // Stripe signs the raw bytes, so this route's body must not be parsed as JSON first.
+    this.app.use('/webhooks/stripe', express.raw({ type: 'application/json' }));
     this.app.use(express.json());
     this.app.use(express.urlencoded({ extended: true }));
     this.app.use(cookieParser());

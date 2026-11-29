@@ -12,13 +12,14 @@ import {
   paginatedOrderFetchSchema,
 } from '@/utils/schemas/order';
 import { applyStockChange } from '@/services/inventory';
-import { transitionOrder } from '@/services/order-status';
+import { assertCanTransition, transitionOrder } from '@/services/order-status';
+import { refundOrder } from '@/services/refunds';
+import { getStripe } from '@/lib/stripe';
 import { Status } from '@/utils/types/order';
 import { Role } from '@/utils/types/user';
 import { NextFunction, Response } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import Stripe from 'stripe';
 
 // Total requested per candy (the same candy can appear on more than one line).
 const quantitiesByCandy = (items: { candy?: string; qty?: number }[]): Map<string, number> => {
@@ -88,7 +89,7 @@ export class OrderController {
         total += x.price * x.qty;
       }
       // Create Stripe PaymentIntent
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, { apiVersion: '2025-07-30.basil' });
+      const stripe = getStripe();
       const paymentIntent = await stripe.paymentIntents.create({
         amount: Math.round(total * 100), // Stripe expects amount in cents
         currency: 'usd',
@@ -167,7 +168,15 @@ export class OrderController {
     const session = await mongoose.startSession();
     try {
       const { id }: z.infer<typeof orderByIdSchema> = req.params;
-      await session.withTransaction(() => transitionOrder(id, to, req.user, session));
+      if (to === Status.RefundPending) {
+        // An administrator retrying a refund: Stripe is called first, and the status follows.
+        await assertCanTransition(id, to, req.user);
+        await refundOrder(id);
+      } else {
+        await session.withTransaction(() => transitionOrder(id, to, req.user, session));
+        // After the commit: the stock is back even if Stripe is unreachable.
+        if (to === Status.Cancelled) await refundOrder(id);
+      }
       res.send(await OrderModel.findById(id));
     } catch (error) {
       next(error);
@@ -201,7 +210,7 @@ export class OrderController {
         candy: item.candy || item.appId, // Use candy if present, otherwise use appId
       }));
       // Verify payment status with Stripe. External calls stay outside the transaction.
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, { apiVersion: '2025-07-30.basil' });
+      const stripe = getStripe();
       const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
       if (paymentIntent.status !== 'succeeded') {
         res.status(400).json({ error: 'Payment not confirmed' });
