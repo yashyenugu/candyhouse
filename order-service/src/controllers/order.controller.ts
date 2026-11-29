@@ -1,9 +1,10 @@
 import { HttpException } from '@/exceptions/HttpException';
 import { RequestWithUser } from '@/interfaces/auth.interface';
 import CandyModel from '@/models/candy.model';
+import InventoryModel from '@/models/inventory.model';
 import OrderModel from '@/models/order.model';
-import OutboxModel from '@/models/outbox.model';
 import { orderByIdSchema, orderInputSchema, orderUpdateSchema, orderConfirmSchema, paginatedOrderFetchSchema } from '@/utils/schemas/order';
+import { applyStockChange } from '@/services/inventory';
 import { Status } from '@/utils/types/order';
 import { Role } from '@/utils/types/user';
 import { NextFunction, Response } from 'express';
@@ -59,12 +60,17 @@ export class OrderController {
 
       // Refuse before any payment is started: a charge we cannot fulfil is the worst outcome.
       const requested = quantitiesByCandy(items);
-      const candies = await CandyModel.find({ appId: { $in: [...requested.keys()] } });
+      const candyIds = [...requested.keys()];
+      const [candies, inventories] = await Promise.all([
+        CandyModel.find({ appId: { $in: candyIds } }),
+        InventoryModel.find({ candyId: { $in: candyIds } }),
+      ]);
       for (const [appId, wanted] of requested) {
         const candy = candies.find(c => c.appId === appId);
         if (!candy) throw new HttpException(400, 'One of the candies in your cart is no longer available');
-        if (candy.quantity < wanted) {
-          throw new HttpException(400, `Insufficient stock for ${candy.name}: only ${candy.quantity} left`);
+        const onHand = inventories.find(i => i.candyId === appId)?.onHand ?? 0;
+        if (onHand < wanted) {
+          throw new HttpException(400, `Insufficient stock for ${candy.name}: only ${onHand} left`);
         }
       }
 
@@ -161,18 +167,14 @@ export class OrderController {
 
         await OrderModel.findByIdAndUpdate(id, { status: Status.Cancelled }, { session });
 
-        // Give the stock back to this service's copy in the same transaction.
+        // Return the stock in the same transaction. The outbox relay announces it after the commit.
         for (const [appId, count] of quantitiesByCandy(order.items.map(i => ({ candy: i.candy, qty: i.qty })))) {
-          await CandyModel.updateOne({ appId }, { $inc: { quantity: count } }, { session });
+          const candy = await CandyModel.findOne({ appId }).populate<{ vendor: { appId: string } }>('vendor').session(session);
+          await applyStockChange(
+            { candyId: appId, delta: count, type: 'returned', refType: 'order', refId: String(order._id), vendorId: candy?.vendor?.appId },
+            session,
+          );
         }
-
-        // Restock is a positive delta, recorded in the same transaction as the cancellation.
-        // The outbox relay publishes it after the commit.
-        const restock = order.items.map(orderItem => ({
-          key: orderItem.candy,
-          value: JSON.stringify({ quantity: orderItem.qty }),
-        }));
-        await OutboxModel.create([{ topic: 'quantity', messages: restock, status: 'pending' }], { session });
       });
 
       res.send(await OrderModel.findById(id));
@@ -214,11 +216,6 @@ export class OrderController {
         return;
       }
 
-      const candyQuantityUpdates = transformedItems.map(orderItem => ({
-        key: orderItem.candy,
-        value: JSON.stringify({ quantity: -orderItem.qty }),
-      }));
-
       let order;
       await session.withTransaction(async () => {
         // Idempotency: a payment that already produced an order returns that order.
@@ -226,19 +223,6 @@ export class OrderController {
         if (existing) {
           order = existing;
           return;
-        }
-
-        // Reserve stock atomically: the update only matches while enough is left, so two orders can
-        // never both take the last item. Throwing rolls the whole transaction back.
-        for (const [appId, wanted] of quantitiesByCandy(transformedItems)) {
-          const reserved = await CandyModel.updateOne({ appId, quantity: { $gte: wanted } }, { $inc: { quantity: -wanted } }, { session });
-          if (reserved.matchedCount === 0) {
-            const candy = await CandyModel.findOne({ appId }).session(session);
-            throw new HttpException(
-              400,
-              candy ? `Insufficient stock for ${candy.name}: only ${candy.quantity} left` : 'Candy is no longer available',
-            );
-          }
         }
 
         // With a session, create() needs an array or the session is ignored.
@@ -256,8 +240,19 @@ export class OrderController {
         );
         order = created;
 
-        // The outbox relay publishes this after the commit; the request does not wait for Kafka.
-        await OutboxModel.create([{ topic: 'quantity', messages: candyQuantityUpdates, status: 'pending' }], { session });
+        // Take the stock. Each decrement matches only while enough is left, so two orders can never both
+        // take the last item; throwing rolls the whole transaction back, including the order above.
+        for (const [appId, wanted] of quantitiesByCandy(transformedItems)) {
+          const taken = await applyStockChange(
+            { candyId: appId, delta: -wanted, type: 'sold', refType: 'order', refId: String(created._id) },
+            session,
+          );
+          if (!taken) {
+            const candy = await CandyModel.findOne({ appId }).session(session);
+            const left = (await InventoryModel.findOne({ candyId: appId }).session(session))?.onHand ?? 0;
+            throw new HttpException(400, candy ? `Insufficient stock for ${candy.name}: only ${left} left` : 'Candy is no longer available');
+          }
+        }
       });
 
       res.send(order);

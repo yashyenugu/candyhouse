@@ -19,7 +19,7 @@ export const appSlice = createSlice({
   reducers: {
     addCandyToCart: (state, action) => {
       const cartArr = [...state.items];
-      const inStock: number = action.payload.candy.quantity ?? Infinity;
+      const inStock: number = action.payload.candy.displayStock ?? Infinity;
 
       if (cartArr.find((candy) => candy._id === action.payload.candy._id)) {
         const candyIndex = cartArr.findIndex(

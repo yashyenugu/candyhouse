@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import CandyModel from '@/models/candy.model';
+import InventoryModel from '@/models/inventory.model';
 import PendingCandyModel from '@/models/pending-candy.model';
 import { UserModel } from '@/models/user.model';
 import { candySchema } from '@/utils/schemas/candy';
@@ -11,9 +12,12 @@ type CandyEvent = z.infer<typeof candySchema>;
 // time, so the awaited message would be stuck behind the waiting one. Instead an event whose vendor
 // is unknown is parked in PendingCandy and applied when the vendor's user event arrives.
 
+// Listing fields only: stock is owned by this service and never taken from a candy event.
 const storeCandy = async (event: CandyEvent, vendorId: string): Promise<void> => {
-  const { description, name, photo, price, quantity, appId } = event;
-  await CandyModel.findOneAndUpdate({ appId }, { appId, photo, price, name, quantity, description, vendor: vendorId }, { upsert: true });
+  const { description, name, photo, price, appId, vendor } = event;
+  await CandyModel.findOneAndUpdate({ appId }, { appId, photo, price, name, description, vendor: vendorId }, { upsert: true });
+  // A new candy starts with no stock.
+  await InventoryModel.updateOne({ candyId: appId }, { $setOnInsert: { vendorId: vendor, onHand: 0, version: 0 } }, { upsert: true });
 };
 
 // Apply every candy parked for this vendor, then forget it.

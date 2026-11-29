@@ -108,7 +108,7 @@ const Candy: NextPageWithLayout = () => {
                     {cartCandy ? (
                       <HStack>
                         <Button
-                          isDisabled={cartCandy.qty >= candy.quantity}
+                          isDisabled={cartCandy.qty >= candy.displayStock}
                           onClick={() => {
                             dispatch(addCandyToCart({ candy }));
                           }}
@@ -126,12 +126,12 @@ const Candy: NextPageWithLayout = () => {
                       </HStack>
                     ) : (
                       <Button
-                        isDisabled={candy.quantity < 1}
+                        isDisabled={candy.displayStock < 1}
                         onClick={() => {
                           dispatch(addCandyToCart({ candy }));
                         }}
                       >
-                        {candy.quantity < 1 ? "Out of stock" : "Add to Cart"}
+                        {candy.displayStock < 1 ? "Out of stock" : "Add to Cart"}
                       </Button>
                     )}
                     <Text fontWeight="bold">${candy.price}</Text>

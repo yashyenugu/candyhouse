@@ -1,0 +1,73 @@
+import mongoose from 'mongoose';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { NextFunction, Response } from 'express';
+import { RequestWithUser } from '@/interfaces/auth.interface';
+import CandyModel from '@/models/candy.model';
+import InventoryModel from '@/models/inventory.model';
+import OrderModel from '@/models/order.model';
+import OutboxModel from '@/models/outbox.model';
+import StockLedgerModel from '@/models/stock-ledger.model';
+import { UserModel } from '@/models/user.model';
+
+const models = [CandyModel, InventoryModel, OrderModel, OutboxModel, StockLedgerModel, UserModel];
+
+let replset: MongoMemoryReplSet;
+
+export const connectStockDb = async () => {
+  replset = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  await mongoose.connect(replset.getUri());
+  await Promise.all(models.map(model => (model as mongoose.Model<unknown>).init()));
+};
+
+export const disconnectStockDb = async () => {
+  await mongoose.disconnect();
+  await replset.stop();
+};
+
+export const clearStockDb = () => Promise.all(models.map(model => (model as mongoose.Model<unknown>).deleteMany({})));
+
+export const buyerId = new mongoose.Types.ObjectId();
+export const buyer = { _id: buyerId, role: 'user' };
+
+export const seedStockedCandy = async (candyId: string, onHand: number, vendorAppId = 'vendor-1') => {
+  const vendor = await UserModel.findOneAndUpdate(
+    { appId: vendorAppId },
+    { appId: vendorAppId, name: vendorAppId, email: `${vendorAppId}@test.dev`, role: 'vendor' },
+    { upsert: true, new: true },
+  );
+  await CandyModel.create({
+    name: candyId,
+    description: 'd',
+    price: 2,
+    appId: candyId,
+    vendor: vendor._id,
+    photo: { url: 'u', publicId: 'p' },
+  });
+  await InventoryModel.create({ candyId, vendorId: vendorAppId, onHand });
+  if (onHand > 0) await StockLedgerModel.create({ candyId, type: 'adjusted', delta: onHand, refType: 'seed', refId: candyId });
+};
+
+export const item = (candy: string, qty: number) => ({ candy, name: candy, price: 2, description: 'd', qty, photo: { url: 'u' } });
+
+export const checkoutReq = (candy: string, qty: number, paymentIntentId = 'pi_1') => ({
+  user: buyer,
+  body: { paymentIntentId, address: 'addr', items: [item(candy, qty)] },
+});
+
+export const run = async (handler: (req: RequestWithUser, res: Response, next: NextFunction) => Promise<void>, req: object) => {
+  const res = { send: jest.fn(), status: jest.fn().mockReturnThis(), json: jest.fn() };
+  const next = jest.fn();
+  await handler(req as RequestWithUser, res as unknown as Response, next);
+  return { res, next };
+};
+
+export const onHandOf = async (candyId: string) => (await InventoryModel.findOne({ candyId }))?.onHand;
+
+export const ledgerSum = async (candyId: string) => (await StockLedgerModel.find({ candyId })).reduce((sum, row) => sum + row.delta, 0);
+
+// The inventory.changed events waiting in the outbox, oldest version first.
+export const inventoryEvents = async () =>
+  (await OutboxModel.find({ topic: 'inventory.changed' }))
+    .flatMap(row => row.messages as { key: string; value: string }[])
+    .map(message => ({ key: message.key, ...JSON.parse(message.value) }))
+    .sort((a, b) => a.version - b.version);

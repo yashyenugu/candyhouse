@@ -3,7 +3,7 @@ export const fakeCandy = {
   name: "snickers",
   description: "A delicious candy bar with peanuts, caramel, and nougat.",
   price: 20,
-  quantity: 100,
+  displayStock: 100,
   vendor: "648d67a0315f0b8530bdf21e",
   appId: "",
   photo: {

@@ -12,7 +12,7 @@ CandyHouse is a microservices e-commerce app in a single repo. Four deployable u
 - `order-service` (Express, port 4002 locally) — cart checkout, orders, payments. Owns `candyhouse-orders`. Talks to Stripe.
 - `store-ui` (Next.js, port 3000 locally) — the frontend.
 
-Services communicate by Kafka events (topics `user`, `candy`, `quantity`) and HTTP. Deployment is Helm onto Kubernetes, with per-service Docker images.
+Services communicate by Kafka events (topics `user`, `candy`, `inventory.changed`) and HTTP. `order-service` owns stock (`Inventory` plus the append-only `StockLedger`, changed only through `services/inventory.ts`); `product-service` only displays it (`displayStock`). Deployment is Helm onto Kubernetes, with per-service Docker images.
 
 ## Hard boundaries (do not cross)
 

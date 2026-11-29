@@ -48,7 +48,7 @@ Authorization: Bearer <jwt_token>
             "name": "chocolate bar",
             "description": "Delicious dark chocolate bar with 70% cocoa",
             "price": 2.99,
-            "quantity": 50,
+            "displayStock": 50,
             "appId": "candy-123-uuid",
             "vendor": {
               "_id": "64f1a2b3c4d5e6f7g8h9i0j2",
@@ -78,7 +78,6 @@ Authorization: Bearer <jwt_token>
     "name": "gummy bears",
     "description": "Colorful fruit-flavored gummy bears",
     "price": 1.99,
-    "quantity": 100,
     "photo": {
       "url": "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/gummy.jpg",
       "publicId": "candies/gummy"
@@ -113,7 +112,7 @@ Authorization: Bearer <jwt_token>
             "name": "chocolate truffle",
             "description": "Premium Belgian chocolate truffle",
             "price": 4.99,
-            "quantity": 25,
+            "displayStock": 25,
             "appId": "candy-abc-uuid",
             "vendor": "64f1a2b3c4d5e6f7g8h9i0j2",
             "photo": {
@@ -146,7 +145,7 @@ Authorization: Bearer <jwt_token>
         "name": "milk chocolate bar",
         "description": "Creamy milk chocolate bar with almonds",
         "price": 3.49,
-        "quantity": 75,
+        "displayStock": 75,
         "appId": "candy-def-uuid",
         "vendor": "64f1a2b3c4d5e6f7g8h9i0j2",
         "photo": {
@@ -172,7 +171,6 @@ Authorization: Bearer <jwt_token>
     "name": "premium dark chocolate",
     "description": "85% dark chocolate bar with sea salt",
     "price": 5.99,
-    "quantity": 30,
     "photo": {
       "url": "https://res.cloudinary.com/candyhouse/image/upload/v124/candies/dark-choc.jpg",
       "publicId": "candies/dark-choc"

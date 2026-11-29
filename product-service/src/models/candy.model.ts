@@ -38,12 +38,21 @@ export class Candy {
   })
   appId!: string;
 
+  // A copy of order-service's stock count, for display. Only inventory.changed events set it.
   @prop({
     required: true,
-    min: [0, 'Quantity must be at least 0'],
+    default: 0,
+    min: [0, 'Stock must be at least 0'],
     type: Number,
   })
-  quantity!: number;
+  displayStock!: number;
+
+  // Version of the inventory event that set displayStock.
+  @prop({
+    default: 0,
+    type: Number,
+  })
+  stockVersion!: number;
 
   @prop({
     type: mongoose.SchemaTypes.ObjectId,

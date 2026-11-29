@@ -4,7 +4,7 @@ import { connectDB } from './lib/mongoose';
 import { MONGO_URI } from './config';
 import { CandyRoute } from './routes/candy.route';
 import { consumer, producer } from './lib/kafka';
-import { handleQuantityMessage, handleUserMessage } from './consumers/message-handlers';
+import { handleInventoryMessage, handleUserMessage } from './consumers/message-handlers';
 import { DlqMessage, processWithDlq } from './consumers/process-message';
 import { ImageRoutes as ImageRoute } from './routes/image.route';
 
@@ -14,7 +14,10 @@ const start = async () => {
 
   await consumer.connect();
   await producer.connect();
-  await consumer.subscribe({ topics: ['user', 'quantity'] });
+  await consumer.subscribe({ topics: ['user'] });
+  // From the beginning on first subscribe, so stock published before this service was deployed is not
+  // skipped. Replays are harmless: older versions are ignored.
+  await consumer.subscribe({ topics: ['inventory.changed'], fromBeginning: true });
 
   const sendToDlq = async ({ topic, key, value, headers }: DlqMessage) => {
     await producer.send({ topic, messages: [{ key, value, headers }] });
@@ -38,8 +41,8 @@ const start = async () => {
       };
 
       const handler =
-        topic === 'quantity'
-          ? () => handleQuantityMessage(incoming.key, incoming.value, headers.eventId)
+        topic === 'inventory.changed'
+          ? () => handleInventoryMessage(incoming.value)
           : topic === 'user'
           ? () => handleUserMessage(incoming.value)
           : undefined;

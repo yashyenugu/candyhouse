@@ -69,7 +69,7 @@ const CandyCard: React.FC<CandyCardProps> = ({ candy }) => {
                 {cartCandy ? (
                   <>
                     <Button
-                      isDisabled={cartCandy.qty >= candy.quantity}
+                      isDisabled={cartCandy.qty >= candy.displayStock}
                       onClick={() => {
                         dispatch(addCandyToCart({ candy }));
                       }}
@@ -88,12 +88,12 @@ const CandyCard: React.FC<CandyCardProps> = ({ candy }) => {
                 ) : (
                   <Button
                     w="full"
-                    isDisabled={candy.quantity < 1}
+                    isDisabled={candy.displayStock < 1}
                     onClick={() => {
                       dispatch(addCandyToCart({ candy }));
                     }}
                   >
-                    {candy.quantity < 1 ? "Out of stock" : "Add to Cart"}
+                    {candy.displayStock < 1 ? "Out of stock" : "Add to Cart"}
                   </Button>
                 )}
               </HStack>
