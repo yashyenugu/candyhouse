@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
-import { getModelForClass, prop, modelOptions, ReturnModelType } from '@typegoose/typegoose';
+import { getModelForClass, prop, modelOptions, index, ReturnModelType } from '@typegoose/typegoose';
 
+// Written in the same transaction as the change it announces; published by workers/outbox-relay.
 @modelOptions({ schemaOptions: { timestamps: true } })
+@index({ status: 1, createdAt: 1 })
 export class Outbox {
   readonly _id!: string;
 
@@ -14,6 +16,24 @@ export class Outbox {
   // pending | sent
   @prop({ type: String, default: 'pending' })
   status!: string;
+
+  // Failed publish attempts so far.
+  @prop({ type: Number, default: 0 })
+  attempts!: number;
+
+  @prop({ type: String })
+  lastError?: string;
+
+  // Set while a relay instance holds the row; after the lease timeout any instance may take it.
+  @prop({ type: Date })
+  leasedAt?: Date;
+
+  @prop({ type: Date })
+  sentAt?: Date;
+
+  readonly createdAt!: Date;
+
+  readonly updatedAt!: Date;
 }
 
 // eslint-disable-next-line @typescript-eslint/ban-types

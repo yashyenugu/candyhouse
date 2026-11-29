@@ -3,8 +3,10 @@ import { ValidateEnv } from '@utils/validateEnv';
 import { OrderRoute } from './routes/order.route';
 import { connectDB } from './lib/mongoose';
 import { MONGO_URI } from './config';
-import { consumer } from './lib/kafka';
+import { consumer, producer } from './lib/kafka';
 import { handleCandyMessage, handleUserMessage } from './consumers/message-handlers';
+import { startOutboxRelay, stopOutboxRelay } from './workers/outbox-relay';
+import { logger } from './utils/logger';
 import { BankRoute } from './routes/bank.route';
 
 const start = async () => {
@@ -32,6 +34,20 @@ const start = async () => {
   const app = new App([new OrderRoute(), new BankRoute()]);
 
   app.listen();
+
+  await producer.connect();
+  startOutboxRelay();
+
+  process.once('SIGTERM', async () => {
+    try {
+      await stopOutboxRelay();
+      await Promise.all([consumer.disconnect(), producer.disconnect()]);
+    } catch (error) {
+      logger.error(`shutdown failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      process.exit(0);
+    }
+  });
 };
 
 start();
