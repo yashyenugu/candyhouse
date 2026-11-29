@@ -1,11 +1,5 @@
 import { Photo } from "@/api/candy/types";
 
-export type Bank = {
-  name: string;
-  status: string;
-  _id: string;
-};
-
 export type Order = {
   _id: string;
   user: string;
@@ -13,31 +7,23 @@ export type Order = {
   items: (OrderDataItem & { _id: string })[];
   address: string;
   price: number;
-  coinsRedeemed: number;
   paymentId: string;
-  bank: string;
-};
-
-export type BankQueryResponse = {
-  banks: Bank[];
 };
 
 export type OrderDataItem = {
   candy: string;
-  itemsInCart: number;
+  qty: number;
   description: string;
   name: string;
   photo: Photo;
   price: number;
-  quantity: number;
 };
 
 export type OrderCreateItem = {
   candy: string;
-  itemsInCart: number;
+  qty: number;
   name: string;
   price: number;
-  quantity: number;
   description: string;
   photo: { url: string };
 };

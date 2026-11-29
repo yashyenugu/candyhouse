@@ -45,19 +45,14 @@ components:
           minimum: 0
           description: Price per unit
           example: 2.99
-        quantity:
-          type: number
-          minimum: 0
-          description: Available quantity
-          example: 50
         description:
           type: string
           description: Candy description
           example: "Delicious dark chocolate"
-        itemsInCart:
+        qty:
           type: number
           minimum: 1
-          description: Quantity ordered
+          description: Units ordered
           example: 2
         photo:
           $ref: '#/components/schemas/Photo'
@@ -65,9 +60,8 @@ components:
         - candy
         - name
         - price
-        - quantity
         - description
-        - itemsInCart
+        - qty
         - photo
 
     Order:
@@ -98,14 +92,6 @@ components:
           type: number
           description: Total order amount
           example: 15.98
-        coinsRedeemed:
-          type: number
-          description: Loyalty coins used
-          example: 0
-        bank:
-          type: string
-          description: Bank ID reference (optional)
-          example: "64f1a2b3c4d5e6f7g8h9i0j3"
         createdAt:
           type: string
           format: date-time
@@ -172,27 +158,11 @@ components:
         address:
           type: string
           description: Updated shipping address
-        bank:
-          type: string
-          description: Payment bank reference
         status:
           type: string
           enum: [cancelled, delivered, pending]
           description: Updated order status
       description: All fields are optional for partial updates
-
-    Bank:
-      type: object
-      properties:
-        _id:
-          type: string
-          example: "64f1a2b3c4d5e6f7g8h9i0j1"
-        name:
-          type: string
-          example: "SBI"
-      required:
-        - _id
-        - name
 
 paths:
   /order:
@@ -242,14 +212,12 @@ paths:
                       - candy: "64f1a2b3c4d5e6f7g8h9i0j3"
                         name: "chocolate bar"
                         price: 2.99
-                        quantity: 50
                         description: "Dark chocolate"
-                        itemsInCart: 2
+                        qty: 2
                         photo:
                           url: "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/chocolate.jpg"
                     address: "123 Main St, City, State 12345"
                     price: 5.98
-                    coinsRedeemed: 0
                     createdAt: "2023-10-01T10:00:00.000Z"
                     updatedAt: "2023-10-01T10:00:00.000Z"
         '401':
@@ -276,9 +244,8 @@ paths:
                 - candy: "64f1a2b3c4d5e6f7g8h9i0j3"
                   name: "chocolate bar"
                   price: 2.99
-                  quantity: 50
                   description: "Dark chocolate bar"
-                  itemsInCart: 2
+                  qty: 2
                   photo:
                     url: "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/chocolate.jpg"
               address: "123 Main St, City, State 12345"
@@ -323,9 +290,8 @@ paths:
                 - candy: "64f1a2b3c4d5e6f7g8h9i0j3"
                   name: "chocolate bar"
                   price: 2.99
-                  quantity: 50
                   description: "Dark chocolate bar"
-                  itemsInCart: 2
+                  qty: 2
                   photo:
                     url: "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/chocolate.jpg"
               address: "123 Main St, City, State 12345"
@@ -409,14 +375,12 @@ paths:
                       - candy: "64f1a2b3c4d5e6f7g8h9i0j3"
                         name: "gummy bears"
                         price: 1.99
-                        quantity: 100
                         description: "Fruit-flavored gummies"
-                        itemsInCart: 3
+                        qty: 3
                         photo:
                           url: "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/gummy.jpg"
                     address: "456 Oak Ave, Town, State 67890"
                     price: 5.97
-                    coinsRedeemed: 0
                     createdAt: "2023-09-28T14:30:00.000Z"
                     updatedAt: "2023-09-30T16:45:00.000Z"
         '401':
@@ -453,14 +417,12 @@ paths:
                   - candy: "64f1a2b3c4d5e6f7g8h9i0j3"
                     name: "chocolate bar"
                     price: 2.99
-                    quantity: 50
                     description: "Dark chocolate"
-                    itemsInCart: 2
+                    qty: 2
                     photo:
                       url: "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/chocolate.jpg"
                 address: "123 Main St, City, State 12345"
                 price: 5.98
-                coinsRedeemed: 0
                 createdAt: "2023-10-01T10:00:00.000Z"
                 updatedAt: "2023-10-01T10:00:00.000Z"
         '401':
@@ -474,7 +436,7 @@ paths:
 
     patch:
       summary: Update order (Admin only)
-      description: Updates order details. Only admins can modify orders. Supports partial updates of items, address, bank, and status.
+      description: Updates order details. Only admins can modify orders. Supports partial updates of items, address, and status.
       tags:
         - Order
         - Admin
@@ -545,14 +507,12 @@ paths:
                   - candy: "64f1a2b3c4d5e6f7g8h9i0j3"
                     name: "chocolate bar"
                     price: 2.99
-                    quantity: 50
                     description: "Dark chocolate"
-                    itemsInCart: 2
+                    qty: 2
                     photo:
                       url: "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/chocolate.jpg"
                 address: "123 Main St, City, State 12345"
                 price: 5.98
-                coinsRedeemed: 0
                 createdAt: "2023-10-01T10:00:00.000Z"
                 updatedAt: "2023-10-01T12:30:00.000Z"
         '400':
@@ -563,34 +523,3 @@ paths:
           description: Forbidden - User cannot cancel this order
         '404':
           description: Order not found
-  /bank:
-    get:
-      summary: Get all available banks
-      description: Retrieves a list of all banks available for payment processing. Used for order payment method selection.
-      tags:
-        - Bank
-        - Reference
-      security:
-        - BearerAuth: []
-      responses:
-        '200':
-          description: List of available banks
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  banks:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Bank'
-              example:
-                banks:
-                  - _id: "64f1a2b3c4d5e6f7g8h9i0j1"
-                    name: "SBI"
-                  - _id: "64f1a2b3c4d5e6f7g8h9i0j2"
-                    name: "HDFC Bank"
-                  - _id: "64f1a2b3c4d5e6f7g8h9i0j3"
-                    name: "ICICI Bank"
-        '401':
-          description: Unauthorized - Invalid or missing JWT token

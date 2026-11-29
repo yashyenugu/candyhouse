@@ -1,10 +1,7 @@
 // import { createTRPCRouter } from "@/server/api/trpc";
 // import { authRouter } from "./routers/auth";
 // import { candyRouter } from "./routers/candy";
-// import { orderRouter } from "./routers/order";
 // import { reviewRouter } from "./routers/review";
-// import { couponRouter } from "./routers/coupon";
-// import { bankRouter } from "./routers/bank";
 // import { imageUploadRouter } from "./routers/image-upload";
 
 // /**
@@ -15,10 +12,7 @@
 // export const appRouter = createTRPCRouter({
 //   auth: authRouter,
 //   candy: candyRouter,
-//   order: orderRouter,
 //   review: reviewRouter,
-//   coupon: couponRouter,
-//   bank: bankRouter,
 //   image: imageUploadRouter
 // })
 
