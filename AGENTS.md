@@ -18,7 +18,7 @@ Services communicate by Kafka events (topics `user`, `candy`, `quantity`) and HT
 
 1. **Each service owns its own database.** A service never reads or writes another service's MongoDB collections. The copies you see (for example `order-service` has a `Candy` model) are local read replicas kept in sync over Kafka, not a license to reach into another service's data.
 2. **Cross-service data flows only through Kafka events or HTTP calls.** Do not add a direct database connection from one service to another's database.
-3. **Money and stock changes go through a transaction plus the outbox.** Order creation and stock changes must be atomic within the service and must not depend on a fire-and-forget `producer.send` after the fact. If you are changing checkout, preserve this. (See the hardening guide for the reasoning.)
+3. **Money and stock changes go through a transaction plus the outbox.** Order creation and stock changes must be atomic within the service and must not depend on a fire-and-forget `producer.send` after the fact. In `order-service`, write the outbox row inside the transaction and let the relay (`src/workers/outbox-relay.ts`) publish it; request handlers do not send to Kafka. Delivery is at least once, so consumers must dedupe on the `eventId` header. If you are changing checkout, preserve this. (See the hardening guide for the reasoning.)
 4. **Never commit secrets.** Real keys live in `.env` files, which are gitignored. Do not inline keys, and do not un-ignore env files.
 
 ## How to run it locally

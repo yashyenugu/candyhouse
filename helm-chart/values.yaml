@@ -81,6 +81,11 @@ orderService:
     maxReplicas: 5
     targetCPUUtilizationPercentage: 60
   replicas: 1
+  # Publishes pending outbox rows to Kafka.
+  outboxRelay:
+    intervalMs: 1000
+    batchSize: 20
+    leaseMs: 30000
   
 # Product Service Configuration
 productService:

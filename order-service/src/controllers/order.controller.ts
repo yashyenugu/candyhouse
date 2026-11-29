@@ -1,6 +1,5 @@
 import { HttpException } from '@/exceptions/HttpException';
 import { RequestWithUser } from '@/interfaces/auth.interface';
-import { producer } from '@/lib/kafka';
 import CandyModel from '@/models/candy.model';
 import OrderModel from '@/models/order.model';
 import OutboxModel from '@/models/outbox.model';
@@ -11,23 +10,6 @@ import { NextFunction, Response } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
 import Stripe from 'stripe';
-
-// Temporary best-effort relay: publish right after commit and mark the row sent.
-// If Kafka is down the row stays pending, so a proper relay (transactional outbox)
-// can pick it up later; until then this is the one remaining weak point.
-const publishOutbox = async (outboxId: unknown, messages: { key: string; value: string }[]): Promise<void> => {
-  try {
-    await producer.connect();
-    // A stable event id per message lets consumers drop redeliveries (same outbox row, same index).
-    await producer.send({
-      topic: 'quantity',
-      messages: messages.map((message, index) => ({ ...message, headers: { eventId: `${String(outboxId)}:${index}` } })),
-    });
-    await OutboxModel.updateOne({ _id: outboxId }, { status: 'sent' });
-  } catch (error) {
-    console.error('Failed to publish outbox event; left pending', error);
-  }
-};
 
 // Total requested per candy (the same candy can appear on more than one line).
 const quantitiesByCandy = (items: { candy?: string; qty?: number }[]): Map<string, number> => {
@@ -161,8 +143,6 @@ export class OrderController {
     const session = await mongoose.startSession();
     try {
       const { id }: z.infer<typeof orderByIdSchema> = req.params;
-      let outboxId: unknown;
-      let restock: { key: string; value: string }[] = [];
 
       await session.withTransaction(async () => {
         const order = await OrderModel.findOne({ _id: id }).session(session);
@@ -187,15 +167,13 @@ export class OrderController {
         }
 
         // Restock is a positive delta, recorded in the same transaction as the cancellation.
-        restock = order.items.map(orderItem => ({
+        // The outbox relay publishes it after the commit.
+        const restock = order.items.map(orderItem => ({
           key: orderItem.candy,
           value: JSON.stringify({ quantity: orderItem.qty }),
         }));
-        const [outbox] = await OutboxModel.create([{ topic: 'quantity', messages: restock, status: 'pending' }], { session });
-        outboxId = outbox._id;
+        await OutboxModel.create([{ topic: 'quantity', messages: restock, status: 'pending' }], { session });
       });
-
-      await publishOutbox(outboxId, restock);
 
       res.send(await OrderModel.findById(id));
     } catch (error) {
@@ -242,14 +220,11 @@ export class OrderController {
       }));
 
       let order;
-      let outboxId: unknown;
-      let replayed = false;
       await session.withTransaction(async () => {
         // Idempotency: a payment that already produced an order returns that order.
         const existing = await OrderModel.findOne({ paymentId: paymentIntentId }).session(session);
         if (existing) {
           order = existing;
-          replayed = true;
           return;
         }
 
@@ -281,13 +256,9 @@ export class OrderController {
         );
         order = created;
 
-        const [outbox] = await OutboxModel.create([{ topic: 'quantity', messages: candyQuantityUpdates, status: 'pending' }], { session });
-        outboxId = outbox._id;
+        // The outbox relay publishes this after the commit; the request does not wait for Kafka.
+        await OutboxModel.create([{ topic: 'quantity', messages: candyQuantityUpdates, status: 'pending' }], { session });
       });
-
-      if (!replayed) {
-        await publishOutbox(outboxId, candyQuantityUpdates);
-      }
 
       res.send(order);
     } catch (error) {

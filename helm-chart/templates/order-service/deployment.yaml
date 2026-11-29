@@ -42,6 +42,12 @@ spec:
             secretKeyRef:
               name: {{ .Values.secrets.kafka.name }}
               key: url
+        - name: OUTBOX_RELAY_INTERVAL_MS
+          value: "{{ .Values.orderService.outboxRelay.intervalMs }}"
+        - name: OUTBOX_RELAY_BATCH_SIZE
+          value: "{{ .Values.orderService.outboxRelay.batchSize }}"
+        - name: OUTBOX_RELAY_LEASE_MS
+          value: "{{ .Values.orderService.outboxRelay.leaseMs }}"
         resources:
           {{- toYaml .Values.orderService.resources | nindent 10 }}
         # livenessProbe:

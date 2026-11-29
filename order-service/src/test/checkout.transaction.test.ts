@@ -88,7 +88,7 @@ describe('transactions', () => {
 });
 
 describe('confirmAndCreate', () => {
-  it('creates one order and one outbox row, then publishes and marks it sent', async () => {
+  it('creates one order and one pending outbox row, leaving the publish to the relay', async () => {
     await seedCandy('c1', 5);
     const { res, next } = await run(controller.confirmAndCreate, checkoutReq('c1', 2));
 
@@ -98,21 +98,8 @@ describe('confirmAndCreate', () => {
     const outbox = await OutboxModel.find();
     expect(outbox).toHaveLength(1);
     expect(outbox[0].messages).toEqual([{ key: 'c1', value: JSON.stringify({ quantity: -2 }) }]);
-    expect(outbox[0].status).toBe('sent');
-    expect(mockSend).toHaveBeenCalledTimes(1);
-    const sent = mockSend.mock.calls[0][0] as { messages: { headers: { eventId: string } }[] };
-    expect(sent.messages[0].headers.eventId).toBe(`${String(outbox[0]._id)}:0`);
-  });
-
-  it('leaves the outbox row pending when Kafka fails, but keeps the order', async () => {
-    await seedCandy('c1', 5);
-    mockSend.mockRejectedValueOnce(new Error('kafka down'));
-    const { res, next } = await run(controller.confirmAndCreate, checkoutReq('c1', 1));
-
-    expect(next).not.toHaveBeenCalled();
-    expect(res.send).toHaveBeenCalled();
-    expect(await OrderModel.countDocuments()).toBe(1);
-    expect((await OutboxModel.findOne())?.status).toBe('pending');
+    expect(outbox[0].status).toBe('pending');
+    expect(mockSend).not.toHaveBeenCalled();
   });
 
   it('writes nothing when stock is insufficient', async () => {
@@ -145,7 +132,6 @@ describe('idempotent checkout', () => {
     expect(second.res.send.mock.calls[0][0]._id).toEqual(first.res.send.mock.calls[0][0]._id);
     expect(await OrderModel.countDocuments({ paymentId: 'pi_1' })).toBe(1);
     expect(await OutboxModel.countDocuments()).toBe(1);
-    expect(mockSend).toHaveBeenCalledTimes(1);
   });
 
   it('creates one order for concurrent confirms of the same payment', async () => {
@@ -183,7 +169,8 @@ describe('cancel', () => {
     expect((await OrderModel.findById(order._id))?.status).toBe(Status.Cancelled);
     const outbox = await OutboxModel.findOne();
     expect(outbox?.messages).toEqual([{ key: 'c1', value: JSON.stringify({ quantity: 2 }) }]);
-    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(outbox?.status).toBe('pending');
+    expect(mockSend).not.toHaveBeenCalled();
   });
 
   it('refuses to cancel twice and adds no second outbox row', async () => {
