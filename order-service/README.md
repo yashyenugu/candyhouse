@@ -10,7 +10,6 @@
   - [/order/{id}](#orderid)
   - [/order/{id}/cancel](#orderidcancel)
   - [/webhooks/stripe](#webhooksstripe)
-  - [/bank](#bank)
 - [Swagger Documentation](#swagger-documentation)
 - [Payment Processing Flow](#payment-processing-flow)
 - [Event-Driven Architecture](#event-driven-architecture)
@@ -24,7 +23,6 @@ Authorization: Bearer <jwt_token>
 ```
 
 **Authentication Requirements:**
-- **Public Endpoints**: `/bank` (GET)
 - **User Endpoints**: `/order` (POST), `/order/confirm` (POST), `/order/user` (GET), `/order/{id}` (GET), `/order/{id}/cancel` (PATCH)
 - **Admin Endpoints**: `/order` (GET), `/order/{id}` (PATCH)
 - **System Endpoints**: `/webhooks/stripe` (POST) - No authentication required
@@ -57,9 +55,8 @@ Authorization: Bearer <jwt_token>
                 "candy": "64f1a2b3c4d5e6f7g8h9i0j3",
                 "name": "chocolate bar",
                 "price": 2.99,
-                "quantity": 50,
                 "description": "Dark chocolate",
-                "itemsInCart": 2,
+                "qty": 2,
                 "photo": {
                   "url": "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/chocolate.jpg"
                 }
@@ -67,7 +64,6 @@ Authorization: Bearer <jwt_token>
             ],
             "address": "123 Main St, City, State 12345",
             "price": 5.98,
-            "coinsRedeemed": 0,
             "createdAt": "2023-10-01T10:00:00.000Z",
             "updatedAt": "2023-10-01T10:00:00.000Z"
           }
@@ -90,9 +86,8 @@ Authorization: Bearer <jwt_token>
         "candy": "64f1a2b3c4d5e6f7g8h9i0j3",
         "name": "chocolate bar",
         "price": 2.99,
-        "quantity": 50,
         "description": "Dark chocolate bar",
-        "itemsInCart": 2,
+        "qty": 2,
         "photo": {
           "url": "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/chocolate.jpg"
         }
@@ -129,9 +124,8 @@ Authorization: Bearer <jwt_token>
         "candy": "64f1a2b3c4d5e6f7g8h9i0j3",
         "name": "chocolate bar",
         "price": 2.99,
-        "quantity": 50,
         "description": "Dark chocolate bar",
-        "itemsInCart": 2,
+        "qty": 2,
         "photo": {
           "url": "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/chocolate.jpg"
         }
@@ -172,9 +166,8 @@ Authorization: Bearer <jwt_token>
                 "candy": "64f1a2b3c4d5e6f7g8h9i0j3",
                 "name": "gummy bears",
                 "price": 1.99,
-                "quantity": 100,
                 "description": "Fruit-flavored gummies",
-                "itemsInCart": 3,
+                "qty": 3,
                 "photo": {
                   "url": "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/gummy.jpg"
                 }
@@ -182,7 +175,6 @@ Authorization: Bearer <jwt_token>
             ],
             "address": "456 Oak Ave, Town, State 67890",
             "price": 5.97,
-            "coinsRedeemed": 0,
             "createdAt": "2023-09-28T14:30:00.000Z",
             "updatedAt": "2023-09-30T16:45:00.000Z"
           }
@@ -213,9 +205,8 @@ Authorization: Bearer <jwt_token>
             "candy": "64f1a2b3c4d5e6f7g8h9i0j3",
             "name": "chocolate bar",
             "price": 2.99,
-            "quantity": 50,
             "description": "Dark chocolate",
-            "itemsInCart": 2,
+            "qty": 2,
             "photo": {
               "url": "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/chocolate.jpg"
             }
@@ -223,7 +214,6 @@ Authorization: Bearer <jwt_token>
         ],
         "address": "123 Main St, City, State 12345",
         "price": 5.98,
-        "coinsRedeemed": 0,
         "createdAt": "2023-10-01T10:00:00.000Z",
         "updatedAt": "2023-10-01T10:00:00.000Z"
       }
@@ -235,7 +225,7 @@ Authorization: Bearer <jwt_token>
 #### `PATCH /order/{id}`
 
 - **Summary:** Update order (Admin only)
-- **Description:** Updates order details. Only admins can modify orders. Supports partial updates of items, address, bank, and status.
+- **Description:** Updates order details. Only admins can modify orders. Supports partial updates of items, address, and status.
 - **Authentication:** Admin JWT required
 - **Parameters:**
   - `id` (path): MongoDB ObjectId of the order
@@ -275,9 +265,8 @@ Authorization: Bearer <jwt_token>
             "candy": "64f1a2b3c4d5e6f7g8h9i0j3",
             "name": "chocolate bar",
             "price": 2.99,
-            "quantity": 50,
             "description": "Dark chocolate",
-            "itemsInCart": 2,
+            "qty": 2,
             "photo": {
               "url": "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/chocolate.jpg"
             }
@@ -285,7 +274,6 @@ Authorization: Bearer <jwt_token>
         ],
         "address": "123 Main St, City, State 12345",
         "price": 5.98,
-        "coinsRedeemed": 0,
         "createdAt": "2023-10-01T10:00:00.000Z",
         "updatedAt": "2023-10-01T12:30:00.000Z"
       }
@@ -306,36 +294,6 @@ Authorization: Bearer <jwt_token>
 - **Responses:**
   - `200`: Webhook processed successfully
   - `400`: Invalid webhook signature or payload
-
-### /bank
-
-#### `GET /bank`
-
-- **Summary:** Get all available banks
-- **Description:** Retrieves a list of all banks available for payment processing. Used for order payment method selection.
-- **Authentication:** User JWT required
-- **Responses:**
-  - `200`: List of available banks
-    - Example:
-      ```json
-      {
-        "banks": [
-          {
-            "_id": "64f1a2b3c4d5e6f7g8h9i0j1",
-            "name": "SBI"
-          },
-          {
-            "_id": "64f1a2b3c4d5e6f7g8h9i0j2",
-            "name": "HDFC Bank"
-          },
-          {
-            "_id": "64f1a2b3c4d5e6f7g8h9i0j3",
-            "name": "ICICI Bank"
-          }
-        ]
-      }
-      ```
-  - `401`: Unauthorized - Invalid or missing JWT token
 
 ## Swagger Documentation
 
@@ -402,7 +360,7 @@ The Order Service publishes real-time events to Apache Kafka for seamless integr
       {
         "candy": "64f1a2b3c4d5e6f7g8h9i0j3",
         "name": "chocolate bar",
-        "itemsInCart": 2,
+        "qty": 2,
         "price": 2.99
       }
     ],

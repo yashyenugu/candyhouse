@@ -7,7 +7,4 @@ export const userSchema = z.object({
   email: z.string({ required_error: 'user must provide their email' }).email({ message: 'please provide a valid email' }),
   name: z.string({ required_error: 'user must provide their name' }),
   role: z.enum([Role.Admin, Role.Vendor, Role.User]),
-  balance: z.number().optional(),
-  totalEarnedCoins: z.number().optional(),
-  totalRedeemedCoins: z.number().optional(),
 });

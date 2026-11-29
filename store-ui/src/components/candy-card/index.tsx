@@ -69,14 +69,14 @@ const CandyCard: React.FC<CandyCardProps> = ({ candy }) => {
                 {cartCandy ? (
                   <>
                     <Button
-                      isDisabled={cartCandy.itemsInCart >= candy.quantity}
+                      isDisabled={cartCandy.qty >= candy.quantity}
                       onClick={() => {
                         dispatch(addCandyToCart({ candy }));
                       }}
                     >
                       +
                     </Button>
-                    <Text>{cartCandy.itemsInCart}</Text>
+                    <Text>{cartCandy.qty}</Text>
                     <Button
                       onClick={() => {
                         dispatch(removeCandyFromCart({ candy }));

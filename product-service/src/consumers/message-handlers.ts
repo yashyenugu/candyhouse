@@ -49,6 +49,6 @@ export const handleQuantityMessage = async (key: string | undefined, value: stri
 
 // Idempotent already: an upsert keyed by appId.
 export const handleUserMessage = async (value: string): Promise<void> => {
-  const { appId, balance, email, name, role, totalEarnedCoins, totalRedeemedCoins } = userSchema.parse(JSON.parse(value));
-  await UserModel.findOneAndUpdate({ appId }, { balance, email, name, role, totalEarnedCoins, totalRedeemedCoins }, { upsert: true });
+  const { appId, email, name, role } = userSchema.parse(JSON.parse(value));
+  await UserModel.findOneAndUpdate({ appId }, { email, name, role }, { upsert: true });
 };

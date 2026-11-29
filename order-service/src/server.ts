@@ -5,7 +5,6 @@ import { connectDB } from './lib/mongoose';
 import { MONGO_URI } from './config';
 import { consumer } from './lib/kafka';
 import { handleCandyMessage, handleUserMessage } from './consumers/message-handlers';
-import { BankRoute } from './routes/bank.route';
 
 const start = async () => {
   ValidateEnv();
@@ -29,7 +28,7 @@ const start = async () => {
     },
   });
 
-  const app = new App([new OrderRoute(), new BankRoute()]);
+  const app = new App([new OrderRoute()]);
 
   app.listen();
 };
