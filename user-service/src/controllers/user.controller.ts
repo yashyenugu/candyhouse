@@ -8,9 +8,11 @@ import { producer } from "../lib/kafka";
 import { v4 as uuidv4 } from "uuid";
 
 
-export const signup: ExpressResponse = async (req, res, next) => {
+// The role is bound here by the route, never read from the request body.
+// Admins are not creatable over HTTP at all; see src/scripts/seed-admin.ts.
+const registerAs = (role: Role.User | Role.Vendor): ExpressResponse => async (req, res, next) => {
   try {
-    const { name, email, password, role }: z.infer<typeof registerInputSchema> =
+    const { name, email, password }: z.infer<typeof registerInputSchema> =
       req.body;
 
     // Check if a user with the same name already exists
@@ -48,6 +50,10 @@ export const signup: ExpressResponse = async (req, res, next) => {
     next(err);
   }
 };
+
+export const signup = registerAs(Role.User);
+
+export const vendorSignup = registerAs(Role.Vendor);
 
 export const login: ExpressResponse = async (req, res, next) => {
   try {

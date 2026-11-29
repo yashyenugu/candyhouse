@@ -17,7 +17,6 @@ import BaseLayout from "@/layouts/base-layout";
 import { toFormikValidationSchema } from "zod-formik-adapter";
 import { registerFormSchema } from "@/utils/schemas/auth";
 import { useRegisterMutation } from "@/api/user";
-import { Role } from "@/utils/types/user";
 import Seo from "@/components/shared/seo";
 
 const Register: NextPageWithLayout = () => {
@@ -79,10 +78,7 @@ const Register: NextPageWithLayout = () => {
               }}
               validationSchema={toFormikValidationSchema(registerFormSchema)}
               onSubmit={(values, actions) => {
-                mutate({
-                  ...values,
-                  role: Role.User,
-                });
+                mutate(values);
                 actions.resetForm();
               }}
             >

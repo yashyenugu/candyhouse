@@ -16,13 +16,12 @@ import { NextPageWithLayout } from "@/pages/_app";
 import BaseLayout from "@/layouts/base-layout";
 import { toFormikValidationSchema } from "zod-formik-adapter";
 import { registerFormSchema } from "@/utils/schemas/auth";
-import { Role } from "@/utils/types/user";
-import { useRegisterMutation } from "@/api/user";
+import { useVendorRegisterMutation } from "@/api/user";
 import Seo from "@/components/shared/seo";
 
 const Register: NextPageWithLayout = () => {
   
-  const { mutate } = useRegisterMutation();
+  const { mutate } = useVendorRegisterMutation();
 
   return (
     <>
@@ -65,10 +64,7 @@ const Register: NextPageWithLayout = () => {
                 }}
                 validationSchema={toFormikValidationSchema(registerFormSchema)}
                 onSubmit={(values, actions) => {
-                  mutate({
-                    ...values,
-                    role: Role.Vendor,
-                  });
+                  mutate(values);
                   actions.resetForm();
                 }}
               >

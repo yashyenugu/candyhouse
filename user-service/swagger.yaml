@@ -91,17 +91,11 @@ components:
           minLength: 6
           description: Password confirmation (must match password)
           example: "securepassword123"
-        role:
-          type: string
-          enum: [user, admin, vendor]
-          description: Desired user role
-          example: "user"
       required:
         - name
         - email
         - password
         - confirmPassword
-        - role
 
     UserLogin:
       type: object
@@ -143,8 +137,8 @@ components:
 paths:
   /register:
     post:
-      summary: Register a new user
-      description: Creates a new user account and publishes user creation event to Kafka. Returns JWT token for immediate authentication.
+      summary: Register a new customer
+      description: Creates a new account with the role "user" (a role in the body is ignored) and publishes user creation event to Kafka. Returns JWT token for immediate authentication.
       tags:
         - Authentication
       requestBody:
@@ -158,7 +152,6 @@ paths:
               email: "jane.smith@example.com"
               password: "mypassword123"
               confirmPassword: "mypassword123"
-              role: "vendor"
       responses:
         '201':
           description: User registered successfully
@@ -173,7 +166,7 @@ paths:
                   name: "jane smith"
                   email: "jane.smith@example.com"
                   appId: "user-123-uuid-456"
-                  role: "vendor"
+                  role: "user"
                   createdAt: "2023-10-01T10:00:00.000Z"
                   updatedAt: "2023-10-01T10:00:00.000Z"
         '400':
@@ -191,6 +184,34 @@ paths:
                   summary: Validation error
                   value:
                     message: "Passwords do not match"
+        '500':
+          description: Internal Server Error
+
+  /register-vendor:
+    post:
+      summary: Register a new vendor
+      description: Same request body, validation and errors as /register, but the account gets the role "vendor".
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRegistration'
+      responses:
+        '201':
+          description: Vendor registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          description: Bad Request - Validation error or user already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal Server Error
 
