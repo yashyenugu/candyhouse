@@ -10,13 +10,14 @@ import { NODE_ENV, PORT, LOG_FORMAT, ORIGIN, CREDENTIALS } from '@config';
 import { Routes } from '@interfaces/routes.interface';
 import { ErrorMiddleware } from '@middlewares/error.middleware';
 import { logger, stream } from '@utils/logger';
+import { Lifecycle } from '@/lib/lifecycle';
 
 export class App {
   public app: express.Application;
   public env: string;
   public port: string | number;
 
-  constructor(routes: Routes[]) {
+  constructor(routes: Routes[], private readonly lifecycle?: Lifecycle) {
     this.app = express();
     this.app.set('trust proxy', Number(process.env.TRUST_PROXY) || false);
     this.env = NODE_ENV || 'development';
@@ -30,7 +31,7 @@ export class App {
   public listen() {
     // Add health check endpoint
     this.app.get('/health', (req, res) => res.status(200).send('OK'));
-    this.app.listen(this.port, () => {
+    return this.app.listen(this.port, () => {
       logger.info(`=================================`);
       logger.info(`======= ENV: ${this.env} =======`);
       logger.info(`🚀 App listening on the port ${this.port}`);
@@ -43,6 +44,8 @@ export class App {
   }
 
   private initializeMiddlewares() {
+    // First, so that nothing else runs for a request refused during shutdown.
+    if (this.lifecycle) this.app.use(this.lifecycle.middleware);
     this.app.use(morgan(LOG_FORMAT, { stream }));
     this.app.use(cors({ origin: ORIGIN, credentials: CREDENTIALS }));
     this.app.use(hpp());

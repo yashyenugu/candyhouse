@@ -1,5 +1,5 @@
 import { HttpException } from '@/exceptions/HttpException';
-import { getStripe } from '@/lib/stripe';
+import { withStripe } from '@/lib/stripe';
 import OrderModel from '@/models/order.model';
 import StockLedgerModel from '@/models/stock-ledger.model';
 import { Status } from '@/utils/types/order';
@@ -16,7 +16,7 @@ export const refundOrder = async (orderId: string): Promise<void> => {
 
   let next = Status.RefundPending;
   try {
-    await getStripe().refunds.create({ payment_intent: order.paymentId });
+    await withStripe(stripe => stripe.refunds.create({ payment_intent: order.paymentId }));
   } catch (error) {
     if ((error as { code?: string }).code === 'charge_already_refunded') {
       next = Status.Refunded;

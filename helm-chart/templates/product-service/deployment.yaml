@@ -15,6 +15,8 @@ spec:
       labels:
         app: {{ .Values.productService.name }}
     spec:
+      # Longer than the 25s the service allows itself to drain.
+      terminationGracePeriodSeconds: 30
       containers:
       - name: {{ .Values.productService.name }}
         image: "{{ .Values.productService.image.repository }}:{{ .Values.productService.image.tag }}"
@@ -66,13 +68,13 @@ spec:
           {{- toYaml .Values.productService.resources | nindent 10 }}
         livenessProbe:
           httpGet:
-            path: /health
+            path: /healthz
             port: {{ .Values.productService.service.targetPort }}
-          initialDelaySeconds: 15
+          initialDelaySeconds: 30
           periodSeconds: 10
         readinessProbe:
           httpGet:
-            path: /health
+            path: /readyz
             port: {{ .Values.productService.service.targetPort }}
-          initialDelaySeconds: 5
+          initialDelaySeconds: 10
           periodSeconds: 10

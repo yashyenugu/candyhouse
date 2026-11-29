@@ -3,13 +3,30 @@ import { ValidateEnv } from '@utils/validateEnv';
 import { connectDB } from './lib/mongoose';
 import { MONGO_URI } from './config';
 import { CandyRoute } from './routes/candy.route';
-import { consumer, producer } from './lib/kafka';
+import { consumer, isProducerConnected, producer } from './lib/kafka';
+import mongoose from 'mongoose';
+import { Lifecycle } from './lib/lifecycle';
+import { HealthRoute } from './routes/health.route';
+import { closeRedis, isRedisReady } from './utils/redis';
 import { handleInventoryMessage, handleUserMessage } from './consumers/message-handlers';
 import { DlqMessage, processWithDlq } from './consumers/process-message';
 import { ImageRoutes as ImageRoute } from './routes/image.route';
 
 const start = async () => {
   ValidateEnv();
+
+  // Listen first: the process is alive while it connects, and /readyz says when it can take traffic.
+  const lifecycle = new Lifecycle();
+  const health = new HealthRoute({ mongo: () => mongoose.connection.readyState === 1, kafka: isProducerConnected, redis: isRedisReady }, lifecycle);
+  const app = new App([health, new CandyRoute(), new ImageRoute()], lifecycle);
+  const server = app.listen();
+  lifecycle.handleSignals(server, [
+    { name: 'kafka consumer', close: () => consumer.disconnect() },
+    { name: 'kafka producer', close: () => producer.disconnect() },
+    { name: 'mongo', close: () => mongoose.disconnect() },
+    { name: 'redis', close: closeRedis },
+  ]);
+
   await connectDB(MONGO_URI);
 
   await consumer.connect();
@@ -51,10 +68,10 @@ const start = async () => {
       await processWithDlq(incoming, handler, { sendToDlq });
     },
   });
-
-  const app = new App([new CandyRoute(), new ImageRoute()]);
-
-  app.listen();
 };
 
-start();
+start().catch(error => {
+  // Exit so the orchestrator restarts the service, rather than staying up and never ready.
+  console.error('startup failed:', error);
+  process.exit(1);
+});
