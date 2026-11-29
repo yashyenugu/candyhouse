@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Axios from "axios";
+import { withAuthRefresh } from "@/utils/auth";
 import { useToast } from "@chakra-ui/react";
 import { useRouter } from "next/router";
 import { PRODUCT_RQ } from "@/utils/types/react-query";
@@ -13,10 +14,12 @@ import {
 const productServiceBaseUrl =
   process.env.PRODUCT_SERVICE_BASE_URL || "http://localhost:4001";
 
-const axios = Axios.create({
-  baseURL: productServiceBaseUrl,
-  //   withCredentials: true,
-});
+const axios = withAuthRefresh(
+  Axios.create({
+    baseURL: productServiceBaseUrl,
+    //   withCredentials: true,
+  })
+);
 
 export const usePaginatedCandyQuery = (cursor?: string) => {
   const { data, isLoading } = useQuery<PaginatedCandyResponse>({

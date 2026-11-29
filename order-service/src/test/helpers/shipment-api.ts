@@ -11,5 +11,5 @@ export const api = () => request(new App([new ShipmentRoute()]).getServer());
 
 export const signInAs = async (appId: string, role: 'user' | 'vendor' | 'admin') => {
   await UserModel.findOneAndUpdate({ appId }, { appId, name: appId, email: `${appId}@test.dev`, role }, { upsert: true });
-  return `Bearer ${sign({ appId }, TEST_SECRET)}`;
+  return `Bearer ${sign({ appId }, TEST_SECRET, { audience: 'candyhouse:access' })}`;
 };

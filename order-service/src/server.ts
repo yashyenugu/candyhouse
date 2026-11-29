@@ -9,10 +9,12 @@ import { consumer, producer } from './lib/kafka';
 import { handleCandyMessage, handleUserMessage } from './consumers/message-handlers';
 import { startOutboxRelay, stopOutboxRelay } from './workers/outbox-relay';
 import { logger } from './utils/logger';
+import { getRedis } from './lib/redis';
 
 const start = async () => {
   ValidateEnv();
   await connectDB(MONGO_URI);
+  if (!getRedis()) logger.warn('RATE LIMITING IS OFF: set REDIS_HOST or REDIS_USE_SENTINEL=true');
 
   await consumer.connect();
   await consumer.subscribe({ topics: ['user', 'candy'] });

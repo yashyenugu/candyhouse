@@ -4,6 +4,7 @@ import React from "react";
 import Seo from "@/components/shared/seo";
 import { useQueryClient } from "@tanstack/react-query";
 import { USER_RQ } from "@/utils/types/react-query";
+import { signOut } from "@/utils/auth";
 
 
 const LogoutPage: NextPage = ({}) => {
@@ -12,7 +13,7 @@ const LogoutPage: NextPage = ({}) => {
   
 
     React.useEffect(() => {
-        localStorage.removeItem("auth.token");
+        void signOut();
         queryClient.invalidateQueries({ queryKey: [USER_RQ.LOGGED_IN_USER_QUERY] })
         queryClient.removeQueries({ queryKey: [USER_RQ.LOGGED_IN_USER_QUERY] });
         router.replace("/")

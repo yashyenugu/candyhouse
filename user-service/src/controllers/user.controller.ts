@@ -2,7 +2,12 @@ import { UserModel } from "../models/user.model";
 import { ExpressResponse } from "../utils/types/express";
 import { Role } from "../utils/types/user";
 import * as jwt from "../lib/jwt";
-import { loginInputSchema, registerInputSchema } from "../utils/schemas/user";
+import { endSession, issueSession, rotateSession } from "../services/session";
+import {
+  loginInputSchema,
+  refreshInputSchema,
+  registerInputSchema,
+} from "../utils/schemas/user";
 import { z } from "zod";
 import { producer } from "../lib/kafka";
 import { v4 as uuidv4 } from "uuid";
@@ -34,7 +39,6 @@ const registerAs = (role: Role.User | Role.Vendor): ExpressResponse => async (re
       appId: uuidv4()
     });
 
-    const token = jwt.signToken({ user });
     const message = JSON.stringify(user);
     await producer.connect();
     await producer.send({
@@ -43,7 +47,7 @@ const registerAs = (role: Role.User | Role.Vendor): ExpressResponse => async (re
     });
 
     res.status(201).json({
-      token,
+      ...(await issueSession(user.appId)),
       user,
     });
   } catch (err: any) {
@@ -70,12 +74,38 @@ export const login: ExpressResponse = async (req, res, next) => {
       });
     }
 
-    const token = jwt.signToken({ user });
-
     res.status(201).json({
-      token,
+      ...(await issueSession(user.appId)),
       user,
     });
+  } catch (err: any) {
+    next(err);
+  }
+};
+
+export const refresh: ExpressResponse = async (req, res, next) => {
+  try {
+    const { refreshToken }: z.infer<typeof refreshInputSchema> = req.body;
+
+    const session = await rotateSession(refreshToken);
+    if (!session) {
+      return res.status(401).json({
+        message: "Please sign in again",
+      });
+    }
+
+    res.status(200).json(session);
+  } catch (err: any) {
+    next(err);
+  }
+};
+
+// Signing out succeeds even for a token that is already invalid.
+export const logout: ExpressResponse = async (req, res, next) => {
+  try {
+    const { refreshToken }: z.infer<typeof refreshInputSchema> = req.body;
+    await endSession(refreshToken);
+    res.status(204).end();
   } catch (err: any) {
     next(err);
   }
@@ -95,7 +125,7 @@ export const getUser: ExpressResponse = async (req, res, next) => {
     // Verify the token; a bad or expired token is the caller's problem (401), not a server error.
     let decodedToken: any;
     try {
-      decodedToken = jwt.decodeToken(token);
+      decodedToken = jwt.verifyAccess(token);
     } catch {
       return res.status(401).json({
         message: "Invalid token",

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Axios from "axios";
+import { withAuthRefresh } from "@/utils/auth";
 import { useToast } from "@chakra-ui/react";
 import { ORDER_RQ } from "@/utils/types/react-query";
 import { useRouter } from "next/router";
@@ -23,10 +24,12 @@ import { Status } from "@/utils/types/orders";
 const orderServiceBaseUrl =
   process.env.ORDER_SERVICE_BASE_URL || "http://localhost:4002";
 
-const axios = Axios.create({
-  baseURL: orderServiceBaseUrl,
-  //   withCredentials: true,
-});
+const axios = withAuthRefresh(
+  Axios.create({
+    baseURL: orderServiceBaseUrl,
+    //   withCredentials: true,
+  })
+);
 
 export const useCreateOrderMutation = () => {
   const toast = useToast();
@@ -61,7 +64,6 @@ export const useCreateOrderMutation = () => {
         duration: 3000,
         isClosable: true,
       });
-
     },
     onError() {
       toast({
@@ -158,7 +160,9 @@ export const useCancelOrderMutation = () => {
       onSuccess() {
         // Show the new status (and the order list) without a page reload.
         void queryClient.invalidateQueries({ queryKey: [ORDER_RQ.ORDER] });
-        void queryClient.invalidateQueries({ queryKey: [ORDER_RQ.PAGINATED_ORDERS] });
+        void queryClient.invalidateQueries({
+          queryKey: [ORDER_RQ.PAGINATED_ORDERS],
+        });
         toast({
           title: "Order cancelled",
           status: "success",
@@ -169,7 +173,9 @@ export const useCancelOrderMutation = () => {
       onError(error) {
         // The order may be cancelled even though the request failed (the refund did not start).
         void queryClient.invalidateQueries({ queryKey: [ORDER_RQ.ORDER] });
-        void queryClient.invalidateQueries({ queryKey: [ORDER_RQ.PAGINATED_ORDERS] });
+        void queryClient.invalidateQueries({
+          queryKey: [ORDER_RQ.PAGINATED_ORDERS],
+        });
         toast({
           title: "Could not cancel the order",
           description: error?.response?.data?.message,
@@ -211,7 +217,6 @@ export const usePaginatedOrderQueryAdmin = (cursor?: string) => {
 
   return { data, isLoading };
 };
-
 
 export const useOrderStatusMutation = ({
   onSuccess,

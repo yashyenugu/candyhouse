@@ -1,4 +1,4 @@
-import { cleanEnv, port, str, url, num } from "envalid";
+import { cleanEnv, port, str, url } from "envalid";
 
 export const ValidateEnv = () => {
   cleanEnv(process.env, {
@@ -6,7 +6,6 @@ export const ValidateEnv = () => {
     PORT: port(),
     MONGO_URI: url(),
     JWT_SECRET: str(),
-    JWT_EXPIRES_IN: num(),
     KAFKA_URL: url(),
   });
 };

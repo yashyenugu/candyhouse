@@ -116,14 +116,19 @@ components:
     AuthResponse:
       type: object
       properties:
-        token:
+        accessToken:
           type: string
-          description: JWT authentication token
+          description: Access token, valid for 15 minutes
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        refreshToken:
+          type: string
+          description: Single-use refresh token, valid for 30 days (see POST /refresh)
           example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
         user:
           $ref: '#/components/schemas/User'
       required:
-        - token
+        - accessToken
+        - refreshToken
         - user
 
     ErrorResponse:
@@ -160,7 +165,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
               example:
-                token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjp7Il9pZCI6IjY0ZjFhMmIzYzRkNWU2ZjdnOGg5aTBqMSIsIm5hbWUiOiJqYW5lIHNtaXRoIiwiZW1haWwiOiJqYW5lLnNtaXRoQGV4YW1wbGUuY29tIiwiYXBwSWQiOiJ1c2VyLTEyMy11dWlkLTQ1NiIsInJvbGUiOiJ2ZW5kb3IifX0.xyz123"
+                accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjp7Il9pZCI6IjY0ZjFhMmIzYzRkNWU2ZjdnOGg5aTBqMSIsIm5hbWUiOiJqYW5lIHNtaXRoIiwiZW1haWwiOiJqYW5lLnNtaXRoQGV4YW1wbGUuY29tIiwiYXBwSWQiOiJ1c2VyLTEyMy11dWlkLTQ1NiIsInJvbGUiOiJ2ZW5kb3IifX0.xyz123"
                 user:
                   _id: "64f1a2b3c4d5e6f7g8h9i0j1"
                   name: "jane smith"
@@ -215,6 +220,49 @@ paths:
         '500':
           description: Internal Server Error
 
+  /refresh:
+    post:
+      summary: Exchange a refresh token for a new pair
+      description: The token presented is used up. Presenting a used token revokes every token from that sign-in.
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+              required:
+                - refreshToken
+      responses:
+        '200':
+          description: A new accessToken and refreshToken
+        '401':
+          description: The token is invalid, used or revoked
+
+  /logout:
+    post:
+      summary: Sign out
+      tags:
+        - Authentication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+              required:
+                - refreshToken
+      responses:
+        '204':
+          description: The sign-in is revoked
+
   /login:
     post:
       summary: User login
@@ -238,7 +286,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/AuthResponse'
               example:
-                token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjp7Il9pZCI6IjY0ZjFhMmIzYzRkNWU2ZjdnOGg5aTBqMSJ9fQ.xyz123"
+                accessToken: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjp7Il9pZCI6IjY0ZjFhMmIzYzRkNWU2ZjdnOGg5aTBqMSJ9fQ.xyz123"
                 user:
                   _id: "64f1a2b3c4d5e6f7g8h9i0j1"
                   name: "jane smith"

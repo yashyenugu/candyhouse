@@ -46,7 +46,7 @@ Authorization: Bearer <jwt_token>
     - Example:
       ```json
       {
-        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjp7Il9pZCI6IjY0ZjFhMmIzYzRkNWU2ZjdnOGg5aTBqMSJ9fQ.xyz123",
+        "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjp7Il9pZCI6IjY0ZjFhMmIzYzRkNWU2ZjdnOGg5aTBqMSJ9fQ.xyz123",
         "user": {
           "_id": "64f1a2b3c4d5e6f7g8h9i0j1",
           "name": "jane smith",
@@ -71,6 +71,19 @@ Authorization: Bearer <jwt_token>
 
 Admin accounts cannot be created over HTTP. Seed one with `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ADMIN_NAME` set, then run `yarn seed:admin`.
 
+### Sessions and limits
+
+`/register`, `/register-vendor` and `/login` answer with `{ accessToken, refreshToken, user }`. The access
+token lasts 15 minutes and is what every service accepts. The refresh token lasts 30 days and works once.
+
+- `POST /users/refresh` `{ refreshToken }` returns a new pair. Presenting a used token revokes every token
+  from that sign-in.
+- `POST /users/logout` `{ refreshToken }` revokes it (`204`).
+
+Sign-in and sign-up are limited to 10 requests a minute per address and 5 per 15 minutes per email
+(`429` with `Retry-After`). Limits need Redis (`REDIS_HOST` or `REDIS_USE_SENTINEL=true`); behind a proxy set
+`TRUST_PROXY`.
+
 ### /login
 
 #### `POST /login`
@@ -90,7 +103,7 @@ Admin accounts cannot be created over HTTP. Seed one with `ADMIN_EMAIL`, `ADMIN_
     - Example:
       ```json
       {
-        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjp7Il9pZCI6IjY0ZjFhMmIzYzRkNWU2ZjdnOGg5aTBqMSJ9fQ.xyz123",
+        "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyIjp7Il9pZCI6IjY0ZjFhMmIzYzRkNWU2ZjdnOGg5aTBqMSJ9fQ.xyz123",
         "user": {
           "_id": "64f1a2b3c4d5e6f7g8h9i0j1",
           "name": "jane smith",

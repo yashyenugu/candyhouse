@@ -40,12 +40,18 @@ services:
     container_name: candyhouse-user-service-dev
     ports:
       - "4000:4000"
+    depends_on:
+      <<: *service-deps
+      redis:
+        condition: service_started
     environment:
       <<: *common-env
+      REDIS_USE_SENTINEL: "false"
+      REDIS_HOST: redis
+      REDIS_PASSWORD: dev-redis-password
       NODE_ENV: production
       PORT: "4000"
       MONGO_URI: mongodb://mongodb:27017/candyhouse-users?directConnection=true
-      JWT_EXPIRES_IN: "24"
 
   product-service:
     <<: *service-defaults
@@ -81,8 +87,15 @@ services:
     container_name: candyhouse-order-service-dev
     ports:
       - "4002:4002"
+    depends_on:
+      <<: *service-deps
+      redis:
+        condition: service_started
     environment:
       <<: *common-env
+      REDIS_USE_SENTINEL: "false"
+      REDIS_HOST: redis
+      REDIS_PASSWORD: dev-redis-password
       NODE_ENV: production
       PORT: "4002"
       SECRET_KEY: dev-only-shared-secret-change-me-0123456789

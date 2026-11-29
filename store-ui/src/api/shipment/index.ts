@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Axios from "axios";
+import { withAuthRefresh } from "@/utils/auth";
 import { useToast } from "@chakra-ui/react";
 import { ORDER_RQ } from "@/utils/types/react-query";
 import { PaginatedShipmentResponse, Shipment, ShipmentStatus } from "./types";
 
-const axios = Axios.create({
-  baseURL: process.env.ORDER_SERVICE_BASE_URL || "http://localhost:4002",
-});
+const axios = withAuthRefresh(
+  Axios.create({
+    baseURL: process.env.ORDER_SERVICE_BASE_URL || "http://localhost:4002",
+  })
+);
 
 const auth = () => ({
   Authorization: `Bearer ${localStorage.getItem("auth.token") || ""}`,

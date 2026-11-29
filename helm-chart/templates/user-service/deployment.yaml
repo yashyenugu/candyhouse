@@ -24,6 +24,13 @@ spec:
         env:
         - name: NODE_ENV
           value: {{ .Values.global.environment }}
+        # Rate limiting. One proxy hop (the ingress) stands between clients and this service.
+        - name: TRUST_PROXY
+          value: "1"
+        - name: REDIS_USE_SENTINEL
+          value: "true"
+        - name: REDIS_PASSWORD
+          value: "{{ .Values.redis.auth.password }}"
         - name: PORT
           value: "{{ .Values.userService.service.targetPort }}"
         - name: LOG_FORMAT
@@ -47,11 +54,6 @@ spec:
             secretKeyRef:
               name: {{ .Values.secrets.jwt.name }}
               key: secret
-        - name: JWT_EXPIRES_IN
-          valueFrom:
-            secretKeyRef:
-              name: {{ .Values.secrets.jwt.name }}
-              key: expires-in
         resources:
           {{- toYaml .Values.userService.resources | nindent 10 }}
         livenessProbe:
