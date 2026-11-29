@@ -26,12 +26,8 @@ const flushPendingCandies = async (vendorAppId: string, vendorId: string): Promi
 };
 
 export const handleUserMessage = async (value: string): Promise<void> => {
-  const { appId, balance, email, name, role, totalEarnedCoins, totalRedeemedCoins } = userSchema.parse(JSON.parse(value));
-  const user = await UserModel.findOneAndUpdate(
-    { appId },
-    { balance, email, name, role, totalEarnedCoins, totalRedeemedCoins },
-    { upsert: true, new: true },
-  );
+  const { appId, email, name, role } = userSchema.parse(JSON.parse(value));
+  const user = await UserModel.findOneAndUpdate({ appId }, { email, name, role }, { upsert: true, new: true });
   await flushPendingCandies(appId, user._id);
 };
 

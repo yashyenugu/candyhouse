@@ -4,7 +4,6 @@ import { useToast } from "@chakra-ui/react";
 import { ORDER_RQ } from "@/utils/types/react-query";
 import { useRouter } from "next/router";
 import {
-  BankQueryResponse,
   Order,
   OrderIdBody,
   OrderCreateBody,
@@ -67,7 +66,7 @@ export const useCreateOrderMutation = () => {
     onError() {
       toast({
         title: "Order Not Placed",
-        description: "Unable to Place Order as Bank Server is Down",
+        description: "We could not start the checkout. Please try again.",
         status: "error",
         duration: 3000,
         isClosable: true,
@@ -93,18 +92,6 @@ export const confirmOrder = async (body: OrderConfirmBody): Promise<Order> => {
   });
 
   return response.data;
-};
-
-export const useGetBanksQuery = () => {
-  const { data, isLoading } = useQuery<BankQueryResponse>({
-    queryKey: [ORDER_RQ.BANKS],
-    queryFn: async () => {
-      const response = await axios.get(`/bank`, {});
-
-      return response.data;
-    },
-  });
-  return { data, isLoading };
 };
 
 export const usePaginatedOrderQuery = (page?: number) => {

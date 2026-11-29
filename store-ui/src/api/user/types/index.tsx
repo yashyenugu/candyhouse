@@ -5,9 +5,6 @@ export interface User {
   name: string;
   email: string;
   role: Role;
-  balance: number;
-  totalEarnedCoins: number;
-  totalRedeemedCoins: number;
 }
 
 export type LoginRegisterResponse = {

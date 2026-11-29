@@ -33,23 +33,6 @@ const Profile: NextPageWithLayout = () => {
             <Text fontSize="md">
               <strong>Email:</strong> {loggedInUserData.user.email}
             </Text>
-            {/* <Text fontSize="md">
-              <strong>Coin Balance:</strong> {loggedInUserData.user.balance}🪙
-            </Text>
-            <Text fontSize="md">
-              <strong>Total earned coins:</strong>{" "}
-              {loggedInUserData.user.totalEarnedCoins
-                ? loggedInUserData.user.totalEarnedCoins
-                : 0}
-              🪙
-            </Text>
-            <Text fontSize="md">
-              <strong>Total redeemed coins:</strong>{" "}
-              {loggedInUserData.user.totalRedeemedCoins
-                ? loggedInUserData.user.totalRedeemedCoins
-                : 0}
-              🪙
-            </Text> */}
 
             <Heading as="h2" fontSize="xl" mb={5} mt={5}>Orders placed</Heading>
             {orders && (
