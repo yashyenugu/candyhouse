@@ -5,6 +5,7 @@ import ProcessedEventModel from '@/models/processed-event.model';
 import { UserModel } from '@/models/user.model';
 import { inventoryChangedSchema } from '@/utils/schemas/candy';
 import { userSchema } from '@/utils/schemas/user';
+import { invalidateCandy } from '@/utils/candy-cache';
 
 // A failure that retrying cannot fix (malformed payload, unknown candy). It goes straight to the DLQ.
 export class PermanentError extends Error {}
@@ -22,6 +23,16 @@ export type InventoryResult = 'applied' | 'stale' | 'duplicate';
 export const handleInventoryMessage = async (value: string): Promise<InventoryResult> => {
   const { candyId, eventId, onHand, version } = inventoryChangedSchema.parse(JSON.parse(value));
 
+  const result = await applyInventory(candyId, eventId, onHand, version);
+
+  // Also for stale and duplicate events: an earlier delivery may have committed and then failed here.
+  // A failure throws, so the event is retried.
+  const candy = await CandyModel.findOne({ appId: candyId }, { _id: 1 });
+  if (candy) await invalidateCandy(String(candy._id));
+  return result;
+};
+
+const applyInventory = async (candyId: string, eventId: string, onHand: number, version: number): Promise<InventoryResult> => {
   const session = await mongoose.startSession();
   try {
     let result: InventoryResult = 'applied';

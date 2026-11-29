@@ -7,7 +7,7 @@ import { HttpException } from '@/exceptions/HttpException';
 import { v4 as uuidv4 } from 'uuid';
 import { producer } from '@/lib/kafka';
 import { UserModel } from '@/models/user.model';
-import { getCache, setCache, incrementCacheCounter } from '@/utils/redis';
+import { invalidateCandy, loadCandy } from '@/utils/candy-cache';
 
 export class CandyController {
   public all = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -45,24 +45,10 @@ export class CandyController {
   public oneById = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { id }: z.infer<typeof candyByIdSchema> = req.params;
-      const cacheKey = `candy:${id}`;
-      const counterKey = `candy:counter:${id}`;
-      const cachedCandy = await getCache(cacheKey);
-      if (cachedCandy) {
-        res.send(cachedCandy);
-        return;
-      }
-      const candy = await CandyModel.findOne({ _id: id });
+      const candy = await loadCandy(id);
       if (!candy) {
         res.status(404).send({ message: 'Candy not found' });
         return;
-      }
-      // Increment the access counter with a TTL of 1 day (86400 seconds)
-      const accessCount = await incrementCacheCounter(counterKey, 86400);
-      const frequentAccessThreshold = 5; // Configurable threshold
-      if (accessCount >= frequentAccessThreshold) {
-        // Cache the candy for 1 hour (3600 seconds)
-        await setCache(cacheKey, candy, 3600);
       }
       res.send(candy);
     } catch (error) {
@@ -97,9 +83,8 @@ export class CandyController {
         photo,
       });
 
-      if (candy) {
-        await setCache(`candy:${id}`, candy, 3600);
-      }
+      // Drop the cached copy: `candy` here is the document as it was before this update.
+      await invalidateCandy(id).catch(error => console.error('Error invalidating candy cache:', error));
       res.send(candy);
     } catch (error) {
       next(error);

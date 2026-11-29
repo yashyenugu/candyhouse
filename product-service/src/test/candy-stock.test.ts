@@ -5,7 +5,7 @@ import { CandyController } from '@/controllers/candy.controller';
 import { RequestWithUser } from '@/interfaces/auth.interface';
 import CandyModel from '@/models/candy.model';
 
-jest.mock('@/utils/redis', () => ({ getCache: jest.fn(), setCache: jest.fn(), incrementCacheCounter: jest.fn() }));
+jest.mock('@/utils/redis', () => ({ invalidateCache: jest.fn().mockResolvedValue(undefined) }));
 const mockSend = jest.fn();
 jest.mock('@/lib/kafka', () => ({ producer: { connect: jest.fn(), send: (...args: unknown[]) => mockSend(...args) }, consumer: {} }));
 
