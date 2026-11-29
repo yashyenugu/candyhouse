@@ -210,37 +210,39 @@ export const usePaginatedOrderQueryAdmin = (page?: number) => {
 };
 
 
-export const useOrderMarkDeliveredMutation = ({
+export const useOrderStatusMutation = ({
   onSuccess,
 }: {
   onSuccess: () => void;
 }) => {
-  const { data, mutate, isPending } = useMutation<Order, any, OrderIdBody, any>(
-    {
-      mutationFn: async (data) => {
-        const authToken = localStorage.getItem("auth.token");
-        const response = await axios.patch(
-          `/order/${data.id}`,
-          { status: Status.Delivered },
-          {
-            headers: {
-              Authorization: `Bearer ${authToken || ""}`,
-            },
-          }
-        );
+  const toast = useToast();
+  const { data, mutate, isPending } = useMutation<
+    Order,
+    any,
+    OrderIdBody & { to: Status },
+    any
+  >({
+    mutationFn: async ({ id, to }) => {
+      const authToken = localStorage.getItem("auth.token");
+      const response = await axios.patch(
+        `/order/${id}/status`,
+        { to },
+        { headers: { Authorization: `Bearer ${authToken || ""}` } }
+      );
 
-        return response.data;
-      },
-
-      //   onMutate: () => {
-
-      //   },
-      onSuccess,
-      onError() {
-        //
-      },
-    }
-  );
+      return response.data;
+    },
+    onSuccess,
+    onError(error) {
+      toast({
+        title: "Could not update the order",
+        description: error?.response?.data?.message,
+        status: "error",
+        duration: 4000,
+        isClosable: true,
+      });
+    },
+  });
 
   return {
     data,

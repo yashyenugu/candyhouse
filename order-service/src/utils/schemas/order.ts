@@ -65,19 +65,9 @@ export const orderConfirmSchema = z.object({
 });
 
 export const orderUpdateSchema = z.object({
-  items: z
-    .object({
-      qty: z.number().int().min(1),
-      candy: z.string({ required_error: 'Candy id required' }),
-      photo: z.object({
-        url: z.string(),
-      }),
-      description: z.string(),
-      price: z.number(),
-      name: z.string(),
-    })
-    .array()
-    .optional(),
   address: z.string({ required_error: 'Address Required' }).optional(),
-  status: z.enum([Status.Cancelled, Status.Delivered, Status.Pending]).optional(),
+});
+
+export const orderStatusSchema = z.object({
+  to: z.enum([Status.Placed, Status.Packed, Status.Shipped, Status.Delivered, Status.Cancelled, Status.RefundPending, Status.Refunded]),
 });

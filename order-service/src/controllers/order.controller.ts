@@ -3,8 +3,16 @@ import { RequestWithUser } from '@/interfaces/auth.interface';
 import CandyModel from '@/models/candy.model';
 import InventoryModel from '@/models/inventory.model';
 import OrderModel from '@/models/order.model';
-import { orderByIdSchema, orderInputSchema, orderUpdateSchema, orderConfirmSchema, paginatedOrderFetchSchema } from '@/utils/schemas/order';
+import {
+  orderByIdSchema,
+  orderInputSchema,
+  orderUpdateSchema,
+  orderStatusSchema,
+  orderConfirmSchema,
+  paginatedOrderFetchSchema,
+} from '@/utils/schemas/order';
 import { applyStockChange } from '@/services/inventory';
+import { transitionOrder } from '@/services/order-status';
 import { Status } from '@/utils/types/order';
 import { Role } from '@/utils/types/user';
 import { NextFunction, Response } from 'express';
@@ -145,53 +153,37 @@ export class OrderController {
     }
   };
 
+  // A customer cancelling their own order. Only possible before it is packed.
   public cancel = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
+    await this.changeStatus(req, res, next, Status.Cancelled);
+  };
+
+  public transition = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
+    const { to }: z.infer<typeof orderStatusSchema> = req.body;
+    await this.changeStatus(req, res, next, to);
+  };
+
+  private async changeStatus(req: RequestWithUser, res: Response, next: NextFunction, to: Status): Promise<void> {
     const session = await mongoose.startSession();
     try {
       const { id }: z.infer<typeof orderByIdSchema> = req.params;
-
-      await session.withTransaction(async () => {
-        const order = await OrderModel.findOne({ _id: id }).session(session);
-
-        if (!order || !ownsOrder(order, req.user)) {
-          throw new HttpException(404, 'order not found');
-        }
-
-        if (order.status === Status.Cancelled) {
-          throw new HttpException(400, 'Order is already cancelled');
-        }
-
-        if (order.status !== Status.Pending) {
-          throw new HttpException(400, `Only pending orders can be cancelled (this order is ${order.status})`);
-        }
-
-        await OrderModel.findByIdAndUpdate(id, { status: Status.Cancelled }, { session });
-
-        // Return the stock in the same transaction. The outbox relay announces it after the commit.
-        for (const [appId, count] of quantitiesByCandy(order.items.map(i => ({ candy: i.candy, qty: i.qty })))) {
-          const candy = await CandyModel.findOne({ appId }).populate<{ vendor: { appId: string } }>('vendor').session(session);
-          await applyStockChange(
-            { candyId: appId, delta: count, type: 'returned', refType: 'order', refId: String(order._id), vendorId: candy?.vendor?.appId },
-            session,
-          );
-        }
-      });
-
+      await session.withTransaction(() => transitionOrder(id, to, req.user, session));
       res.send(await OrderModel.findById(id));
     } catch (error) {
       next(error);
     } finally {
       await session.endSession();
     }
-  };
+  }
 
   public update = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { address, items, status }: z.infer<typeof orderUpdateSchema> = req.body;
+      const { address }: z.infer<typeof orderUpdateSchema> = req.body;
 
       const { id } = req.params;
 
-      const order = await OrderModel.findByIdAndUpdate(id, { address, items, status });
+      // Status moves through /status, and items are fixed once paid: changing either here would skip the stock rules.
+      const order = await OrderModel.findByIdAndUpdate(id, { address }, { new: true });
       res.send(order);
     } catch (error) {
       next(error);

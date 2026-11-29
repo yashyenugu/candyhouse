@@ -9,12 +9,14 @@ import {
   Divider,
   Flex,
   Heading,
+  HStack,
   Stack,
 } from "@chakra-ui/react";
 import { useRouter } from "next/router";
 import Image from "next/image";
-import { Status } from "@/utils/types/orders";
-import { useOrderByIdQuery, useOrderMarkDeliveredMutation } from "@/api/order";
+import { ADMIN_ACTIONS, normalizeStatus, Status } from "@/utils/types/orders";
+import { useOrderByIdQuery, useOrderStatusMutation } from "@/api/order";
+import { OrderSteps } from "@/components/order-status";
 
 const Order: NextPageWithLayout = () => {
   const router = useRouter();
@@ -25,7 +27,7 @@ const Order: NextPageWithLayout = () => {
     refetch,
   } = useOrderByIdQuery(router.query.id as string);
 
-  const { mutate, isPending: isLoading } = useOrderMarkDeliveredMutation({
+  const { mutate, isPending } = useOrderStatusMutation({
     async onSuccess() {
       await refetch();
     },
@@ -45,20 +47,28 @@ const Order: NextPageWithLayout = () => {
                 <Heading as="h2" size="lg">
                   Order Details
                 </Heading>
-                <Text>Status: {order.status}</Text>
+                <Box my={2}>
+                  <OrderSteps status={order.status} />
+                </Box>
                 <Text>Address: {order.address}</Text>
                 <Text>Price: ${order.price}</Text>
                 <Text>Payment: {order.paymentId}</Text>
-                {order.status === Status.Pending && (
-                  <Button
-                    mt={3}
-                    onClick={() => {
-                      mutate({ id: order._id });
-                    }}
-                  >
-                    Mark delivered
-                  </Button>
-                )}
+                <HStack mt={3}>
+                  {ADMIN_ACTIONS[normalizeStatus(order.status)].map(
+                    ({ to, label }) => (
+                      <Button
+                        key={to}
+                        isLoading={isPending}
+                        colorScheme={to === Status.Cancelled ? "gray" : "pink"}
+                        onClick={() => {
+                          mutate({ id: order._id, to });
+                        }}
+                      >
+                        {label}
+                      </Button>
+                    )
+                  )}
+                </HStack>
               </Box>
               <Divider />
               <Box>

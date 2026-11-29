@@ -26,6 +26,8 @@ import { useCancelOrderMutation, useOrderByIdQuery } from "@/api/order";
 import { useQueryClient } from "@tanstack/react-query";
 import { ORDER_RQ } from "@/utils/types/react-query";
 import Seo from "@/components/shared/seo";
+import { OrderSteps } from "@/components/order-status";
+import { normalizeStatus, Status } from "@/utils/types/orders";
 
 const Order: NextPageWithLayout = () => {
   const router = useRouter();
@@ -74,7 +76,9 @@ const Order: NextPageWithLayout = () => {
                 <Heading as="h2" size="lg">
                   Order Details
                 </Heading>
-                <Text>Status: {order.status}</Text>
+                <Box my={2}>
+                  <OrderSteps status={order.status} />
+                </Box>
                 <Text>Address: {order.address}</Text>
                 <Text>Price: ${order.price}</Text>
                 <Text>Payment: {order.paymentId}</Text>
@@ -98,7 +102,7 @@ const Order: NextPageWithLayout = () => {
                   </Flex>
                 ))}
               </Box>
-              {order.status === "pending" && (
+              {normalizeStatus(order.status) === Status.Placed && (
                 <Box>
                   <Button colorScheme="pink" onClick={openCancellationModal}>
                     Cancel Order
