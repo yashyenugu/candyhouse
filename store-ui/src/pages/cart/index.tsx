@@ -97,12 +97,11 @@ const US_STATES = [
 
 // Shape the order endpoints expect: the full item, keyed by the candy's appId.
 const buildOrderItems = (items: CartCandy[]): OrderCreateItem[] =>
-  items.map(({ itemsInCart, appId, name, price, quantity, description, photo }) => ({
+  items.map(({ qty, appId, name, price, description, photo }) => ({
     candy: appId,
-    itemsInCart,
+    qty,
     name,
     price,
-    quantity,
     description,
     photo: { url: photo.url },
   }));
@@ -128,20 +127,7 @@ const Cart: NextPageWithLayout = () => {
 
   const { isLoading: isUserLoading, data: loginData } = useLoggedInUserQuery();
 
-  // const { mutateAsync: validateCoupon, isLoading: isCouponValidationLoading } =
-  //   api.coupon.validate.useMutation({});
-
   // const { isOpen, onOpen, onClose } = useDisclosure();
-  // const [appliedCoupon] = useState<Coupon | null>(null);
-
-
-
-  // if (!isUserLoading && user) {
-  //   options = Array.from(
-  //     { length: (Math.min(1000,user.balance) - 100) / step + 1 },
-  //     (_, index) => 100 + index * step
-  //   );
-  // }
 
   // Stripe payment form component
   function StripeCheckoutForm() {

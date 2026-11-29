@@ -12,10 +12,10 @@ import { z } from 'zod';
 import Stripe from 'stripe';
 
 // Total requested per candy (the same candy can appear on more than one line).
-const quantitiesByCandy = (items: { candy?: string; itemsInCart?: number }[]): Map<string, number> => {
+const quantitiesByCandy = (items: { candy?: string; qty?: number }[]): Map<string, number> => {
   const totals = new Map<string, number>();
-  for (const { candy, itemsInCart } of items) {
-    if (candy) totals.set(candy, (totals.get(candy) ?? 0) + (itemsInCart ?? 0));
+  for (const { candy, qty } of items) {
+    if (candy) totals.set(candy, (totals.get(candy) ?? 0) + (qty ?? 0));
   }
   return totals;
 };
@@ -71,7 +71,7 @@ export class OrderController {
       // Calculate total
       let total = 0;
       for (const x of items) {
-        total += x.price * x.itemsInCart;
+        total += x.price * x.qty;
       }
       // Create Stripe PaymentIntent
       const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, { apiVersion: '2025-07-30.basil' });
@@ -162,7 +162,7 @@ export class OrderController {
         await OrderModel.findByIdAndUpdate(id, { status: Status.Cancelled }, { session });
 
         // Give the stock back to this service's copy in the same transaction.
-        for (const [appId, count] of quantitiesByCandy(order.items.map(i => ({ candy: i.candy, itemsInCart: i.itemsInCart })))) {
+        for (const [appId, count] of quantitiesByCandy(order.items.map(i => ({ candy: i.candy, qty: i.qty })))) {
           await CandyModel.updateOne({ appId }, { $inc: { quantity: count } }, { session });
         }
 
@@ -170,7 +170,7 @@ export class OrderController {
         // The outbox relay publishes it after the commit.
         const restock = order.items.map(orderItem => ({
           key: orderItem.candy,
-          value: JSON.stringify({ quantity: orderItem.itemsInCart }),
+          value: JSON.stringify({ quantity: orderItem.qty }),
         }));
         await OutboxModel.create([{ topic: 'quantity', messages: restock, status: 'pending' }], { session });
       });
@@ -185,11 +185,11 @@ export class OrderController {
 
   public update = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { address, bank, items, status }: z.infer<typeof orderUpdateSchema> = req.body;
+      const { address, items, status }: z.infer<typeof orderUpdateSchema> = req.body;
 
       const { id } = req.params;
 
-      const order = await OrderModel.findByIdAndUpdate(id, { address, bank, items, status });
+      const order = await OrderModel.findByIdAndUpdate(id, { address, items, status });
       res.send(order);
     } catch (error) {
       next(error);
@@ -216,7 +216,7 @@ export class OrderController {
 
       const candyQuantityUpdates = transformedItems.map(orderItem => ({
         key: orderItem.candy,
-        value: JSON.stringify({ quantity: -orderItem.itemsInCart }),
+        value: JSON.stringify({ quantity: -orderItem.qty }),
       }));
 
       let order;
@@ -249,7 +249,6 @@ export class OrderController {
               items: transformedItems,
               price: paymentIntent.amount / 100, // Stripe amount is in cents (dollars now)
               address,
-              coinsRedeemed: 0,
               paymentId: paymentIntentId,
             },
           ],

@@ -1,13 +1,12 @@
 import { z } from 'zod';
 import { Status } from '../types/order';
 const itemSchema = z.object({
-  itemsInCart: z.number().min(1),
+  qty: z.number().min(1),
   candy: z.string({ required_error: 'Candy id required' }),
   photo: z.object({
     url: z.string(),
   }),
   description: z.string(),
-  quantity: z.number(),
   price: z.number(),
   name: z.string(),
 });
@@ -15,13 +14,12 @@ const itemSchema = z.object({
 export const orderInputSchema = z.object({
   items: z
     .object({
-      itemsInCart: z.number().min(1),
+      qty: z.number().min(1),
       candy: z.string({ required_error: 'Candy id required' }),
       photo: z.object({
         url: z.string(),
       }),
       description: z.string(),
-      quantity: z.number(),
       price: z.number(),
       name: z.string(),
     })
@@ -48,7 +46,7 @@ export const orderConfirmSchema = z.object({
   paymentIntentId: z.string({ required_error: 'Payment Intent ID required' }),
   items: z
     .object({
-      itemsInCart: z.number().min(1),
+      qty: z.number().min(1),
       // Accept either appId (from frontend cart) or candy (backend format)
       appId: z.string().optional(),
       candy: z.string().optional(),
@@ -56,7 +54,6 @@ export const orderConfirmSchema = z.object({
         url: z.string(),
       }),
       description: z.string(),
-      quantity: z.number(),
       price: z.number(),
       name: z.string(),
     })
@@ -70,19 +67,17 @@ export const orderConfirmSchema = z.object({
 export const orderUpdateSchema = z.object({
   items: z
     .object({
-      itemsInCart: z.number().min(1),
+      qty: z.number().min(1),
       candy: z.string({ required_error: 'Candy id required' }),
       photo: z.object({
         url: z.string(),
       }),
       description: z.string(),
-      quantity: z.number(),
       price: z.number(),
       name: z.string(),
     })
     .array()
     .optional(),
   address: z.string({ required_error: 'Address Required' }).optional(),
-  bank: z.string({ required_error: 'payment bank required' }).optional(),
   status: z.enum([Status.Cancelled, Status.Delivered, Status.Pending]).optional(),
 });

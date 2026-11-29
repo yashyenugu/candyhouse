@@ -68,7 +68,7 @@ const Order: NextPageWithLayout = () => {
                 {order.items.map((item) => (
                   <Flex key={item._id} align="center" justify="space-between">
                     <Text textTransform="capitalize">{item.name}</Text>
-                    <Text>Quantity: {item.itemsInCart}</Text>
+                    <Text>Quantity: {item.qty}</Text>
                     <Box
                       position="relative"
                       h={{ base: "50px", sm: "100px" }}

@@ -20,13 +20,12 @@ let replset: MongoMemoryReplSet;
 const controller = new OrderController();
 const userId = new mongoose.Types.ObjectId();
 
-const item = (candy: string, itemsInCart: number) => ({
+const item = (candy: string, qty: number) => ({
   candy,
   name: candy,
   price: 2,
-  quantity: 10,
   description: 'd',
-  itemsInCart,
+  qty,
   photo: { url: 'u', publicId: 'p' },
 });
 
@@ -48,9 +47,9 @@ const seedCandy = (appId: string, quantity: number) =>
     photo: { url: 'u', publicId: 'p' },
   });
 
-const checkoutReq = (candy: string, itemsInCart: number, paymentIntentId = 'pi_1') => ({
+const checkoutReq = (candy: string, qty: number, paymentIntentId = 'pi_1') => ({
   user: { _id: userId },
-  body: { paymentIntentId, address: 'addr', items: [item(candy, itemsInCart)] },
+  body: { paymentIntentId, address: 'addr', items: [item(candy, qty)] },
 });
 
 beforeAll(async () => {
@@ -76,7 +75,7 @@ describe('transactions', () => {
     const session = await mongoose.startSession();
     await expect(
       session.withTransaction(async () => {
-        await OrderModel.create([{ user: userId, items: [], address: 'x', price: 1, coinsRedeemed: 0, paymentId: 'pi_x' }], { session });
+        await OrderModel.create([{ user: userId, items: [], address: 'x', price: 1, paymentId: 'pi_x' }], { session });
         await OutboxModel.create([{ topic: 'quantity', messages: [] }], { session });
         throw new Error('boom');
       }),
@@ -163,7 +162,7 @@ describe('idempotent checkout', () => {
 
 describe('cancel', () => {
   it('cancels and records a positive restock delta', async () => {
-    const order = await OrderModel.create({ user: userId, items: [item('c1', 2)], address: 'a', price: 4, coinsRedeemed: 0, paymentId: 'pi_c' });
+    const order = await OrderModel.create({ user: userId, items: [item('c1', 2)], address: 'a', price: 4, paymentId: 'pi_c' });
     const { next } = await run(controller.cancel, { user: { _id: userId }, params: { id: order._id.toString() } });
 
     expect(next).not.toHaveBeenCalled();
@@ -180,7 +179,7 @@ describe('cancel', () => {
       items: [item('c1', 2)],
       address: 'a',
       price: 4,
-      coinsRedeemed: 0,
+
       paymentId: 'pi_c',
       status: Status.Cancelled,
     });
@@ -252,7 +251,7 @@ describe('order ownership', () => {
   const admin = { _id: new mongoose.Types.ObjectId(), role: 'admin' };
 
   const makeOrder = (status = Status.Pending) =>
-    OrderModel.create({ user: userId, items: [item('c1', 2)], address: 'a', price: 4, coinsRedeemed: 0, paymentId: `pi_${status}`, status });
+    OrderModel.create({ user: userId, items: [item('c1', 2)], address: 'a', price: 4, paymentId: `pi_${status}`, status });
 
   it('lets the owner and an admin read an order but hides it from other customers', async () => {
     const order = await makeOrder();

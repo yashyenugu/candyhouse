@@ -26,14 +26,14 @@ export const appSlice = createSlice({
           (candy) => candy._id === action.payload.candy._id
         );
         // Never put more in the cart than the store has.
-        if (cartArr[candyIndex]!.itemsInCart >= inStock) return;
-        cartArr[candyIndex]!.itemsInCart++;
+        if (cartArr[candyIndex]!.qty >= inStock) return;
+        cartArr[candyIndex]!.qty++;
       } else {
         if (inStock < 1) return;
         // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
         cartArr.push({
           ...(action.payload.candy),
-          itemsInCart: 1,
+          qty: 1,
         });
       }
 
@@ -41,7 +41,7 @@ export const appSlice = createSlice({
       let cartPrice = 0;
 
       for (const item of cartArr) {
-        cartPrice += item.price * item.itemsInCart;
+        cartPrice += item.price * item.qty;
       }
 
       localStorage.setItem(
@@ -67,8 +67,8 @@ export const appSlice = createSlice({
         );
 
         if (candyIndex !== -1) {
-          if (cartArr[candyIndex]!.itemsInCart > 1) {
-            cartArr[candyIndex]!.itemsInCart--;
+          if (cartArr[candyIndex]!.qty > 1) {
+            cartArr[candyIndex]!.qty--;
           } else {
             cartArr.splice(candyIndex, 1);
           }
@@ -78,7 +78,7 @@ export const appSlice = createSlice({
       let cartPrice = 0;
 
       for (const item of cartArr) {
-        cartPrice += item.price * item.itemsInCart;
+        cartPrice += item.price * item.qty;
       }
 
       localStorage.setItem(
@@ -108,10 +108,10 @@ export const appSlice = createSlice({
       let cartPrice = 0;
 
       for (const item of cartArr) {
-        cartPrice += item.price * item.itemsInCart;
+        cartPrice += item.price * item.qty;
       }
 
-      const cartValue = state.value - action.payload.candy.itemsInCart;
+      const cartValue = state.value - action.payload.candy.qty;
 
       localStorage.setItem(
         "cart",
@@ -135,6 +135,12 @@ export const appSlice = createSlice({
     },
     initCart: (state) => {
       const cart = JSON.parse(localStorage.getItem("cart") || "{}");
+
+      // A cart saved in an older shape has no per-item qty and cannot be priced.
+      if (cart.items?.some((item: CartCandy) => typeof item.qty !== "number")) {
+        localStorage.removeItem("cart");
+        return;
+      }
 
       state.items = cart.items || [];
       state.price = cart.price || 0;

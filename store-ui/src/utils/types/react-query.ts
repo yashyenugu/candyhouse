@@ -10,7 +10,6 @@ export enum PRODUCT_RQ {
 }
 
 export enum ORDER_RQ {
-  BANKS = "BANKS",
   PAGINATED_ORDERS = "PAGINATED_ORDERS",
   ORDER = "ORDER",
 }

@@ -53,9 +53,6 @@ Authorization: Bearer <jwt_token>
           "email": "jane.smith@example.com",
           "appId": "user-123-uuid-456",
           "role": "vendor",
-          "balance": 0,
-          "totalRedeemedCoins": 0,
-          "totalEarnedCoins": 0,
           "createdAt": "2023-10-01T10:00:00.000Z",
           "updatedAt": "2023-10-01T10:00:00.000Z"
         }
@@ -90,9 +87,6 @@ Authorization: Bearer <jwt_token>
           "email": "jane.smith@example.com",
           "appId": "user-123-uuid-456",
           "role": "vendor",
-          "balance": 150.50,
-          "totalRedeemedCoins": 25.00,
-          "totalEarnedCoins": 175.50,
           "createdAt": "2023-10-01T10:00:00.000Z",
           "updatedAt": "2023-10-01T12:30:00.000Z"
         }
@@ -119,9 +113,6 @@ Authorization: Bearer <jwt_token>
           "email": "jane.smith@example.com",
           "appId": "user-123-uuid-456",
           "role": "vendor",
-          "balance": 150.50,
-          "totalRedeemedCoins": 25.00,
-          "totalEarnedCoins": 175.50,
           "createdAt": "2023-10-01T10:00:00.000Z",
           "updatedAt": "2023-10-01T12:30:00.000Z"
         }

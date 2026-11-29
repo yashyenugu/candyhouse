@@ -3,8 +3,6 @@ import { getModelForClass, prop, modelOptions, pre, index, ReturnModelType } fro
 import type { Ref } from '@typegoose/typegoose';
 import mongoose from 'mongoose';
 import { Status } from '@/utils/types/order';
-import { Bank } from './bank.model';
-import { Coupon } from './coupon.model';
 import { Photo } from './photo.model';
 
 export class OrderItem {
@@ -32,14 +30,6 @@ export class OrderItem {
 
   @prop({
     required: true,
-    min: [0, 'Quantity must be at least 0'],
-    trim: true,
-    type: Number,
-  })
-  quantity!: number;
-
-  @prop({
-    required: true,
 
     trim: true,
     type: String,
@@ -49,7 +39,7 @@ export class OrderItem {
   @prop({
     type: Number,
   })
-  itemsInCart!: number;
+  qty!: number;
 
   @prop({
     type: Photo,
@@ -102,29 +92,12 @@ export class Order {
   })
   price!: number;
 
-  @prop({
-    type: Number,
-  })
-  coinsRedeemed!: number;
-
   // Stripe PaymentIntent id: the natural idempotency key for checkout.
   @prop({
     type: String,
     required: [true, 'Order must have a payment id'],
   })
   paymentId!: string;
-
-  @prop({
-    type: mongoose.SchemaTypes.ObjectId,
-    ref: () => Bank,
-  })
-  bank!: Ref<Bank>;
-
-  @prop({
-    type: mongoose.SchemaTypes.ObjectId,
-    ref: () => Coupon,
-  })
-  appliedCoupon?: Ref<Bank>;
 
   readonly createdAt!: Date;
 
