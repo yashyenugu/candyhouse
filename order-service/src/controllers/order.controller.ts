@@ -15,10 +15,11 @@ import { applyStockChange } from '@/services/inventory';
 import { assertCanTransition, transitionOrder } from '@/services/order-status';
 import { refundOrder } from '@/services/refunds';
 import { getStripe } from '@/lib/stripe';
+import { NEWEST_FIRST, pageSize, paginate } from '@/utils/pagination';
 import { Status } from '@/utils/types/order';
 import { Role } from '@/utils/types/user';
 import { NextFunction, Response } from 'express';
-import mongoose from 'mongoose';
+import mongoose, { Model } from 'mongoose';
 import { z } from 'zod';
 
 // Total requested per candy (the same candy can appear on more than one line).
@@ -34,33 +35,7 @@ const ownsOrder = (order: { user: unknown }, user: { _id: unknown }): boolean =>
 
 export class OrderController {
   public allForAdmin = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
-    try {
-      const { page, limit }: z.infer<typeof paginatedOrderFetchSchema> = req.query;
-      let pageNum;
-      let limitNum = parseInt(limit);
-
-      if (!page) {
-        pageNum = 1;
-      } else {
-        pageNum = parseInt(page);
-      }
-
-      if (!limit) {
-        limitNum = 6;
-      } else {
-        limitNum = parseInt(limit);
-      }
-      const orders = await OrderModel.find()
-        .skip((pageNum - 1) * limitNum)
-        .limit(limitNum + 1);
-
-      res.send({
-        hasMore: orders.length === limitNum + 1,
-        orders: orders.slice(0, limitNum),
-      });
-    } catch (error) {
-      next(error);
-    }
+    await this.listOrders(req, res, next, {});
   };
 
   public create = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
@@ -105,24 +80,22 @@ export class OrderController {
   };
 
   public getOrdersOfUser = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
+    await this.listOrders(req, res, next, { user: req.user._id });
+  };
+
+  private async listOrders(req: RequestWithUser, res: Response, next: NextFunction, filter: Record<string, unknown>): Promise<void> {
     try {
-      const { page, limit }: z.infer<typeof paginatedOrderFetchSchema> = req.query;
-      let pageNum;
-      let limitNum = parseInt(limit);
-
+      const { page, limit, cursor }: z.infer<typeof paginatedOrderFetchSchema> = req.query;
       if (!page) {
-        pageNum = 1;
-      } else {
-        pageNum = parseInt(page);
+        res.send(await paginate(OrderModel as unknown as Model<unknown>, filter, { cursor, limit }));
+        return;
       }
 
-      if (!limit) {
-        limitNum = 6;
-      } else {
-        limitNum = parseInt(limit);
-      }
-
-      const orders = await OrderModel.find({ user: req.user._id })
+      // Deprecated: page numbers, kept for one release so older clients keep working.
+      const pageNum = parseInt(page);
+      const limitNum = pageSize(limit);
+      const orders = await OrderModel.find(filter)
+        .sort(NEWEST_FIRST)
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum + 1);
 
@@ -130,12 +103,10 @@ export class OrderController {
         hasMore: orders.length === limitNum + 1,
         orders: orders.slice(0, limitNum),
       });
-
-      //******************************************* */
     } catch (error) {
       next(error);
     }
-  };
+  }
 
   public oneById = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
     try {

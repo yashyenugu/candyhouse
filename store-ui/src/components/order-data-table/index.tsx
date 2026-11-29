@@ -45,7 +45,7 @@ const OrderDataTable: React.FC<OrderDataTableProps> = ({
             </Tr>
           </Thead>
           <Tbody>
-            {data?.orders?.map((order: any) => (
+            {data?.items?.map((order: any) => (
               <Tr key={order._id}>
                 <Td>{order._id}</Td>
                 <Td>
@@ -70,8 +70,8 @@ const OrderDataTable: React.FC<OrderDataTableProps> = ({
         handlePrevPage={previousPage}
         page={page}
         prevDisabled={page === 1}
-        nextDisabled={!data.hasMore}
-        hasMore={data.hasMore}
+        nextDisabled={!data.nextCursor}
+        hasMore={Boolean(data.nextCursor)}
       />
     </>
   );

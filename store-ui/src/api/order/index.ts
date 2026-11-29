@@ -94,9 +94,9 @@ export const confirmOrder = async (body: OrderConfirmBody): Promise<Order> => {
   return response.data;
 };
 
-export const usePaginatedOrderQuery = (page?: number) => {
+export const usePaginatedOrderQuery = (cursor?: string) => {
   const { data, isLoading } = useQuery<PaginatedOrderResponse>({
-    queryKey: [ORDER_RQ.PAGINATED_ORDERS, page],
+    queryKey: [ORDER_RQ.PAGINATED_ORDERS, cursor],
     queryFn: async () => {
       // Get the token from localStorage
       const authToken = localStorage.getItem("auth.token");
@@ -107,7 +107,7 @@ export const usePaginatedOrderQuery = (page?: number) => {
         },
         params: {
           limit: 10,
-          page,
+          cursor,
         },
       });
 
@@ -188,9 +188,9 @@ export const useCancelOrderMutation = () => {
   };
 };
 
-export const usePaginatedOrderQueryAdmin = (page?: number) => {
+export const usePaginatedOrderQueryAdmin = (cursor?: string) => {
   const { data, isLoading } = useQuery<PaginatedOrderResponse>({
-    queryKey: [ORDER_RQ.PAGINATED_ORDERS, page],
+    queryKey: [ORDER_RQ.PAGINATED_ORDERS, "all", cursor],
     queryFn: async () => {
       // Get the token from localStorage
       const authToken = localStorage.getItem("auth.token");
@@ -201,7 +201,7 @@ export const usePaginatedOrderQueryAdmin = (page?: number) => {
         },
         params: {
           limit: 10,
-          page,
+          cursor,
         },
       });
 

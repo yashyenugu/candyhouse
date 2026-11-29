@@ -11,8 +11,8 @@ import { useShipmentsQuery } from "@/api/shipment";
 import { Shipment } from "@/api/shipment/types";
 
 const Inbound: NextPageWithLayout = () => {
-  const { page, handleNextPage, handlePrevPage } = usePagination({});
-  const { data } = useShipmentsQuery(page, "pending");
+  const { page, cursor, handleNextPage, handlePrevPage } = usePagination();
+  const { data } = useShipmentsQuery(cursor, "pending");
   const [receiving, setReceiving] = useState<Shipment>();
 
   return (
@@ -25,7 +25,7 @@ const Inbound: NextPageWithLayout = () => {
         {data && (
           <>
             <ShipmentTable
-              shipments={data.shipments}
+              shipments={data.items}
               linkUrl="/admin/inbound"
               actions={(shipment) => (
                 <Button
@@ -40,9 +40,9 @@ const Inbound: NextPageWithLayout = () => {
             <Center mt={4}>
               <Pagination
                 page={page}
-                handleNextPage={handleNextPage}
+                handleNextPage={() => handleNextPage(data.nextCursor)}
                 handlePrevPage={handlePrevPage}
-                hasMore={data.hasMore}
+                hasMore={Boolean(data.nextCursor)}
               />
             </Center>
           </>

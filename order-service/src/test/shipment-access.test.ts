@@ -41,7 +41,7 @@ describe('shipment access', () => {
 
     const list = await get('/shipments', token);
 
-    expect(list.body.shipments).toEqual([expect.objectContaining({ _id: mine, candyName: 'mint' })]);
+    expect(list.body.items).toEqual([expect.objectContaining({ _id: mine, candyName: 'mint' })]);
     expect((await get(`/shipments/${mine}`, token)).status).toBe(200);
     expect((await get(`/shipments/${theirs}`, token)).status).toBe(404);
   });
@@ -49,11 +49,12 @@ describe('shipment access', () => {
   it('shows an admin everything, filterable by status and paged', async () => {
     const token = await signInAs('admin-1', 'admin');
 
-    expect((await get('/shipments', token)).body.shipments).toHaveLength(2);
-    expect((await get('/shipments?status=pending', token)).body.shipments).toEqual([expect.objectContaining({ _id: mine })]);
+    expect((await get('/shipments', token)).body.items).toHaveLength(2);
+    expect((await get('/shipments?status=pending', token)).body.items).toEqual([expect.objectContaining({ _id: mine })]);
     const firstPage = await get('/shipments?limit=1', token);
-    expect(firstPage.body).toMatchObject({ hasMore: true });
-    expect((await get('/shipments?limit=1&page=2', token)).body.hasMore).toBe(false);
+    expect(firstPage.body.nextCursor).toEqual(expect.any(String));
+    const secondPage = await get(`/shipments?limit=1&cursor=${firstPage.body.nextCursor}`, token);
+    expect(secondPage.body).toMatchObject({ items: [expect.objectContaining({ _id: mine })], nextCursor: null });
     expect((await get('/shipments?status=bogus', token)).status).toBe(400);
   });
 });

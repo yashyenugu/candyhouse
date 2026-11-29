@@ -1,5 +1,5 @@
 import { NextFunction, Response } from 'express';
-import mongoose from 'mongoose';
+import mongoose, { Model } from 'mongoose';
 import { z } from 'zod';
 import { HttpException } from '@/exceptions/HttpException';
 import { RequestWithUser } from '@/interfaces/auth.interface';
@@ -8,8 +8,7 @@ import ShipmentModel, { Shipment } from '@/models/shipment.model';
 import { applyStockChange } from '@/services/inventory';
 import { shipmentCreateSchema, shipmentListSchema, shipmentReceiveSchema, shipmentRejectSchema } from '@/utils/schemas/shipment';
 import { Role } from '@/utils/types/user';
-
-const MAX_PAGE_SIZE = 100;
+import { paginate } from '@/utils/pagination';
 
 // Adds each shipment's candy name, for display.
 const withCandyNames = async (shipments: (Shipment & { toObject: () => object })[]) => {
@@ -44,23 +43,17 @@ export class ShipmentController {
 
   public list = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { page, limit, status }: z.infer<typeof shipmentListSchema> = req.query;
-      const pageNum = Math.max(1, Number(page) || 1);
-      const limitNum = Math.min(MAX_PAGE_SIZE, Number(limit) || 10);
-
+      const { cursor, limit, status }: z.infer<typeof shipmentListSchema> = req.query;
       const filter = {
         ...(req.user.role === Role.Admin ? {} : { vendorId: req.user.appId }),
         ...(status ? { status } : {}),
       };
-      const shipments = await ShipmentModel.find(filter)
-        .sort({ createdAt: -1, _id: -1 })
-        .skip((pageNum - 1) * limitNum)
-        .limit(limitNum + 1);
-
-      res.send({
-        hasMore: shipments.length > limitNum,
-        shipments: await withCandyNames(shipments.slice(0, limitNum)),
+      const { items, nextCursor } = await paginate<Shipment & { toObject: () => object }>(ShipmentModel as unknown as Model<unknown>, filter, {
+        cursor,
+        limit: limit ?? 10,
       });
+
+      res.send({ items: await withCandyNames(items), nextCursor });
     } catch (error) {
       next(error);
     }

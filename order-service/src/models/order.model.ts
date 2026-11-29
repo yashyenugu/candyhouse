@@ -50,6 +50,9 @@ export class OrderItem {
 
 // One order per payment, enforced by the database. Partial so orders that predate paymentId don't collide.
 @index({ paymentId: 1 }, { unique: true, partialFilterExpression: { paymentId: { $type: 'string' } } })
+// Match the list queries: newest first, with _id breaking ties, for one customer and for the admin.
+@index({ user: 1, createdAt: -1, _id: -1 })
+@index({ createdAt: -1, _id: -1 })
 @modelOptions({
   schemaOptions: {
     timestamps: true,

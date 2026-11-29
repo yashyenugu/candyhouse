@@ -24,6 +24,7 @@ export const candyUpdateSchema = z.object({
 });
 
 export const paginatedCandyFetchSchema = z.object({
+  cursor: z.string().nullish(),
   page: z
     .string()
     .refine(val => !isNaN(parseInt(val)))

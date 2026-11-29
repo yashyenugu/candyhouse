@@ -12,11 +12,9 @@ import { usePaginatedOrderQuery } from "@/api/order";
 import Seo from "@/components/shared/seo";
 
 const Orders: NextPageWithLayout = () => {
-  const { page, handleNextPage, handlePrevPage } = usePagination({
-    initialPage: 1,
-  });
+  const { page, cursor, handleNextPage, handlePrevPage } = usePagination();
 
-  const { data: orders } = usePaginatedOrderQuery(page);
+  const { data: orders } = usePaginatedOrderQuery(cursor);
 
   return (
     <>
@@ -32,7 +30,7 @@ const Orders: NextPageWithLayout = () => {
             {...{ page }}
             data={orders}
             linkUrl="/user/profile/orders"
-            nextPage={handleNextPage}
+            nextPage={() => handleNextPage(orders.nextCursor)}
             previousPage={handlePrevPage}
           />
         )}

@@ -12,11 +12,9 @@ const Profile: NextPageWithLayout = () => {
   const { data: loggedInUserData } =
     useLoggedInUserQuery();
 
-  const { page, handleNextPage, handlePrevPage } = usePagination({
-    initialPage: 1,
-  });
+  const { page, cursor, handleNextPage, handlePrevPage } = usePagination();
 
-  const { data: orders } = usePaginatedOrderQuery(page);
+  const { data: orders } = usePaginatedOrderQuery(cursor);
 
   return (
     <>
@@ -40,7 +38,7 @@ const Profile: NextPageWithLayout = () => {
                 {...{ page }}
                 data={orders}
                 linkUrl="/user/profile/orders"
-                nextPage={handleNextPage}
+                nextPage={() => handleNextPage(orders.nextCursor)}
                 previousPage={handlePrevPage}
               />
             )}

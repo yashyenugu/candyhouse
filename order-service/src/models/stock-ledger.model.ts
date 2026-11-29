@@ -6,7 +6,7 @@ export const STOCK_CHANGE_TYPES = ['received', 'sold', 'returned', 'adjusted', '
 export type StockChangeType = (typeof STOCK_CHANGE_TYPES)[number];
 
 // Append-only: one row per stock change. For every candy, the sum of deltas equals Inventory.onHand.
-@index({ candyId: 1 })
+@index({ candyId: 1, at: -1 })
 export class StockLedger {
   @prop({ type: String, required: true })
   candyId!: string;
