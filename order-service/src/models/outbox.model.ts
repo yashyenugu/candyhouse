@@ -1,9 +1,13 @@
 import mongoose from 'mongoose';
 import { getModelForClass, prop, modelOptions, index, ReturnModelType } from '@typegoose/typegoose';
 
+export const SENT_ROW_RETENTION_SECONDS = 7 * 24 * 60 * 60;
+
 // Written in the same transaction as the change it announces; published by workers/outbox-relay.
 @modelOptions({ schemaOptions: { timestamps: true } })
 @index({ status: 1, createdAt: 1 })
+// MongoDB deletes a row a week after it was published. A pending row has no sentAt, so it never expires.
+@index({ sentAt: 1 }, { expireAfterSeconds: SENT_ROW_RETENTION_SECONDS })
 export class Outbox {
   readonly _id!: string;
 

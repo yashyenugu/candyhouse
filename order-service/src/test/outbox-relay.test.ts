@@ -24,7 +24,11 @@ const reload = async (id: unknown) => {
 const now = { minAgeMs: 0 };
 
 beforeAll(async () => {
-  replset = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  replset = await MongoMemoryReplSet.create({
+    replSet: { count: 1 },
+    // MongoDB looks for expired documents once a minute; every second is enough to test expiry.
+    instanceOpts: [{ args: ['--setParameter', 'ttlMonitorSleepSecs=1'] }],
+  });
   await mongoose.connect(replset.getUri());
   await OutboxModel.init();
 });
@@ -248,4 +252,19 @@ describe('startOutboxRelay', () => {
     expect((await reload(first._id)).status).toBe('sent');
     expect((await reload(second._id)).status).toBe('pending');
   });
+});
+
+describe('published rows', () => {
+  it('are removed after a week, while recent and pending rows stay', async () => {
+    const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const old = await seedRow({ status: 'sent', sentAt: daysAgo(8) });
+    const recent = await seedRow({ status: 'sent', sentAt: daysAgo(6) });
+    const stuck = await OutboxModel.collection.insertOne({ topic: 'quantity', messages: [], status: 'pending', createdAt: daysAgo(30) });
+
+    for (let i = 0; i < 100 && (await OutboxModel.exists({ _id: old._id })); i++) await new Promise(resolve => setTimeout(resolve, 200));
+
+    expect(await OutboxModel.exists({ _id: old._id })).toBeNull();
+    expect(await OutboxModel.exists({ _id: recent._id })).not.toBeNull();
+    expect(await OutboxModel.exists({ _id: stuck.insertedId })).not.toBeNull();
+  }, 60000);
 });
