@@ -21,9 +21,19 @@ const axios = withAuthRefresh(
   })
 );
 
-export const usePaginatedCandyQuery = (cursor?: string) => {
+export type CandyFilters = {
+  q?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  inStockOnly?: boolean;
+};
+
+export const usePaginatedCandyQuery = (
+  cursor?: string,
+  filters: CandyFilters = {}
+) => {
   const { data, isLoading } = useQuery<PaginatedCandyResponse>({
-    queryKey: [PRODUCT_RQ.PAGINATED_CANDIES, cursor],
+    queryKey: [PRODUCT_RQ.PAGINATED_CANDIES, cursor, filters],
     queryFn: async () => {
       // Get the token from localStorage
       const authToken = localStorage.getItem("auth.token");
@@ -35,6 +45,7 @@ export const usePaginatedCandyQuery = (cursor?: string) => {
         params: {
           limit: 10,
           cursor,
+          ...filters,
         },
       });
 

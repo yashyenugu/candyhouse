@@ -23,7 +23,20 @@ export const candyUpdateSchema = z.object({
     .optional(),
 });
 
-export const paginatedCandyFetchSchema = z.object({
+// An amount of money given in the query string; blank means not set.
+const amount = z.preprocess(
+  value => (value === '' || value === undefined ? undefined : Number(value)),
+  z.number({ invalid_type_error: 'Price must be a number' }).finite().min(0).optional(),
+);
+
+export const candySearchSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  minPrice: amount,
+  maxPrice: amount,
+  inStockOnly: z.enum(['true', 'false']).optional(),
+});
+
+const paginationFields = z.object({
   cursor: z.string().nullish(),
   page: z
     .string()
@@ -34,6 +47,14 @@ export const paginatedCandyFetchSchema = z.object({
     .refine(val => !isNaN(parseInt(val)))
     .nullish(),
 });
+
+export const paginatedCandyFetchSchema = paginationFields;
+
+export const storeCandyFetchSchema = paginationFields
+  .merge(candySearchSchema)
+  .refine(({ minPrice, maxPrice }) => minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice, {
+    message: 'minPrice must not be greater than maxPrice',
+  });
 
 export const candyByIdSchema = z.object({
   id: z.string({ required_error: 'Candy Id required' }),
