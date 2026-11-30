@@ -12,20 +12,22 @@ import { invalidateCandy, loadCandy } from '@/utils/candy-cache';
 import { currentRequestId } from '@/lib/context';
 import { captureTraceContext } from '@/lib/tracing';
 import { NEWEST_FIRST, pageSize, paginate } from '@/utils/pagination';
+import { candyFilter } from '@/utils/candy-filter';
 
 export class CandyController {
   public all = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { page, limit, cursor }: z.infer<typeof paginatedCandyFetchSchema> = req.query;
+      const filter = candyFilter(req.query);
       if (!page) {
-        res.send(await paginate(CandyModel as unknown as Model<unknown>, {}, { cursor, limit }, 'vendor'));
+        res.send(await paginate(CandyModel as unknown as Model<unknown>, filter, { cursor, limit }, 'vendor'));
         return;
       }
 
       // Deprecated: page numbers, kept for one release so older clients keep working.
       const pageNum = parseInt(page);
       const limitNum = pageSize(limit);
-      const candies = await CandyModel.find()
+      const candies = await CandyModel.find(filter)
         .sort(NEWEST_FIRST)
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum + 1)

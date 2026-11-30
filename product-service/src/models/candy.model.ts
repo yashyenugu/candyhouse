@@ -9,6 +9,8 @@ import { Photo } from '@models/photo.model';
 // Match the list queries: newest first, with _id breaking ties, for the store and for one vendor.
 @index({ createdAt: -1, _id: -1 })
 @index({ vendor: 1, createdAt: -1, _id: -1 })
+// Text search in the store; a collection can have only one text index.
+@index({ name: 'text', description: 'text' })
 export class Candy {
   readonly _id!: string;
 
