@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z, ZodError } from 'zod';
 import CandyModel from '@/models/candy.model';
 import InventoryModel from '@/models/inventory.model';
 import PendingCandyModel from '@/models/pending-candy.model';
@@ -7,6 +7,9 @@ import { candySchema } from '@/utils/schemas/candy';
 import { userSchema } from '@/utils/schemas/user';
 
 type CandyEvent = z.infer<typeof candySchema>;
+
+// A message that cannot be read will not read any better on a second try.
+export const isPermanentError = (error: unknown): boolean => error instanceof ZodError || error instanceof SyntaxError;
 
 // A handler must never wait for a message from another topic: the consumer processes one batch at a
 // time, so the awaited message would be stuck behind the waiting one. Instead an event whose vendor

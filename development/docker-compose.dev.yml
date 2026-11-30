@@ -81,7 +81,7 @@ services:
     command:
       - |
         # TODO: remove "quantity" once no deployed service uses it.
-        for t in user candy quantity user.dlq inventory.changed.dlq; do
+        for t in user candy quantity user.dlq candy.dlq inventory.changed.dlq; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
             --topic $$t --partitions 1 --replication-factor 1
         done
