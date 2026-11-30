@@ -15,7 +15,8 @@ import {
 } from './helpers/stock-db';
 
 const mockRetrieve = jest.fn();
-jest.mock('stripe', () => jest.fn().mockImplementation(() => ({ paymentIntents: { retrieve: mockRetrieve } })));
+const mockRefund = jest.fn();
+jest.mock('stripe', () => jest.fn().mockImplementation(() => ({ paymentIntents: { retrieve: mockRetrieve }, refunds: { create: mockRefund } })));
 
 const controller = new OrderController();
 
@@ -23,6 +24,7 @@ beforeAll(connectStockDb);
 afterAll(disconnectStockDb);
 beforeEach(async () => {
   mockRetrieve.mockImplementation(retrievePaid);
+  mockRefund.mockReset();
   await clearStockDb();
 });
 
@@ -43,6 +45,10 @@ describe('concurrent checkouts', () => {
     expect(await onHandOf('c1')).toBe(0);
     expect(await ledgerSum('c1')).toBe(0);
     expect(await StockLedgerModel.countDocuments({ type: 'sold' })).toBe(1);
+    // Everyone else paid and gets the money back; the buyer does not.
+    const refunded = mockRefund.mock.calls.map(([args]) => args.payment_intent);
+    expect(new Set(refunded).size).toBe(24);
+    expect(refunded).not.toContain((await OrderModel.findOne())?.paymentId);
   }, 60000);
 
   it('keeps the ledger, the count and the event versions consistent when many succeed', async () => {

@@ -4,6 +4,7 @@ import { NextFunction, Response } from 'express';
 import { RequestWithUser } from '@/interfaces/auth.interface';
 import OrderModel from '@/models/order.model';
 import OutboxModel from '@/models/outbox.model';
+import PaymentOutcomeModel from '@/models/payment-outcome.model';
 import StockLedgerModel from '@/models/stock-ledger.model';
 import { UserModel } from '@/models/user.model';
 import CandyModel from '@/models/candy.model';
@@ -68,7 +69,14 @@ const checkoutReq = (candy: string, qty: number, paymentIntentId = 'pi_1') => {
 beforeAll(async () => {
   replset = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(replset.getUri());
-  await Promise.all([OrderModel.init(), OutboxModel.init(), CandyModel.init(), InventoryModel.init(), StockLedgerModel.init()]);
+  await Promise.all([
+    OrderModel.init(),
+    OutboxModel.init(),
+    CandyModel.init(),
+    InventoryModel.init(),
+    StockLedgerModel.init(),
+    PaymentOutcomeModel.init(),
+  ]);
 });
 
 afterAll(async () => {
@@ -87,6 +95,7 @@ beforeEach(async () => {
     CandyModel.deleteMany({}),
     InventoryModel.deleteMany({}),
     StockLedgerModel.deleteMany({}),
+    PaymentOutcomeModel.deleteMany({}),
   ]);
 });
 

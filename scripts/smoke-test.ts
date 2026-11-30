@@ -70,10 +70,13 @@ const journey = async () => {
       /price of .* is now/
     );
   });
-  const paymentIntentId = await step("the customer pays for 2", () => pay(customer, candy, 2));
-  await step("confirming more than was paid for is refused", async () => {
-    await assert.rejects(confirm(customer, candy, 5, paymentIntentId), /do not match what was paid for/);
+  await step("confirming more than was paid for is refused and refunded", async () => {
+    const refused = await pay(customer, candy, 2);
+    await assert.rejects(confirm(customer, candy, 5, refused), /do not match what was paid for\. Your payment is being refunded/);
+    // The money has gone back, so the right items no longer get an order either.
+    await assert.rejects(confirm(customer, candy, 2, refused), /being refunded/);
   });
+  const paymentIntentId = await step("the customer pays for 2", () => pay(customer, candy, 2));
   const order = await step("the order is created", async () => {
     const created = await confirm(customer, candy, 2, paymentIntentId);
     assert.equal(created.status, "placed");

@@ -10,6 +10,7 @@ import { MONGO_URI } from './config';
 import { consumer, isProducerConnected, producer } from './lib/kafka';
 import { handleCandyMessage, handleUserMessage } from './consumers/message-handlers';
 import { startOutboxRelay, stopOutboxRelay } from './workers/outbox-relay';
+import { startRefundRetries, stopRefundRetries } from './workers/refund-retry';
 import { logger } from './utils/logger';
 import { getRedis } from './lib/redis';
 
@@ -41,6 +42,7 @@ const start = async () => {
   lifecycle.handleSignals(server, [
     { name: 'kafka consumer', close: () => consumer.disconnect() },
     { name: 'outbox relay', close: stopOutboxRelay },
+    { name: 'refund retries', close: stopRefundRetries },
     { name: 'kafka producer', close: () => producer.disconnect() },
     { name: 'mongo', close: () => mongoose.disconnect() },
     { name: 'metrics', close: async () => metrics.close() },
@@ -49,6 +51,8 @@ const start = async () => {
   ]);
 
   await connectDB(MONGO_URI);
+  // Needs only the database and Stripe, so a Kafka outage does not hold refunds back.
+  startRefundRetries();
 
   await consumer.connect();
   await consumer.subscribe({ topics: ['user', 'candy'] });

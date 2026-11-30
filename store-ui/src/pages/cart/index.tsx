@@ -114,9 +114,11 @@ const Cart: NextPageWithLayout = () => {
 
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [orderAddress, setOrderAddress] = useState("");
-  // Set once Stripe has charged the card, so a failed order confirmation can be retried
-  // without charging again.
+  // Set when Stripe has charged the card but the order could not be confirmed, so the
+  // confirmation can be retried without charging again.
   const [paidIntentId, setPaidIntentId] = useState<string | null>(null);
+  // Why the server refused a paid order and refunded it.
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   // const [formAddress, setFormAddress] = useState('');
 
@@ -145,11 +147,17 @@ const Cart: NextPageWithLayout = () => {
           address: orderAddress,
           items: buildOrderItems(cartItems),
         });
-      } catch {
+      } catch (error: any) {
         setLoading(false);
-        setError(
-          "Your payment went through but we could not finalize the order. Press the button again to retry; you will not be charged twice."
-        );
+        // State that must outlive this form lives on the page: the form is remounted when the page renders.
+        if (error?.response?.data?.refund) {
+          // The order will not be placed and the money is going back: return to the cart.
+          setRefusal(String(error.response.data.message));
+          setPaidIntentId(null);
+          setClientSecret(null);
+          return;
+        }
+        setPaidIntentId(paymentIntentId);
         return;
       }
       setOrderConfirmed(true);
@@ -189,7 +197,6 @@ const Cart: NextPageWithLayout = () => {
         setLoading(false);
         setError(typeof result.error.message === 'string' ? result.error.message : 'Payment failed');
       } else if (result.paymentIntent && result.paymentIntent.status === 'succeeded') {
-        setPaidIntentId(result.paymentIntent.id);
         await finalizeOrder(result.paymentIntent.id);
       } else {
         setLoading(false);
@@ -322,10 +329,12 @@ const Cart: NextPageWithLayout = () => {
                   </Text>
                 </HStack>
 
-                {error && (
+                {(paidIntentId || error) && (
                   <Alert status="error" mt={2}>
                     <AlertIcon />
-                    {error}
+                    {paidIntentId
+                      ? "Your payment went through but we could not finalize the order. Press the button again to retry; you will not be charged twice."
+                      : error}
                   </Alert>
                 )}
               </VStack>
@@ -355,6 +364,13 @@ const Cart: NextPageWithLayout = () => {
           </Elements>
         ) : cartValue > 0 ? (
           <VStack spacing={8} align="stretch">
+            {refusal && (
+              <Alert status="error">
+                <AlertIcon />
+                {refusal}
+              </Alert>
+            )}
+
             {/* Cart Items Section */}
             <Box>
               <Heading size="lg" mb={6}>Your cart ({cartValue})</Heading>
@@ -444,6 +460,7 @@ const Cart: NextPageWithLayout = () => {
                         const fullAddress = addressParts.join(", ");
                         
                         const items = buildOrderItems(cartItems);
+                        setRefusal(null);
 
                         createOrder(
                           { items, address: fullAddress },
