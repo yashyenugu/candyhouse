@@ -36,6 +36,10 @@ export class PaymentOutcome {
   // When Stripe accepted the refund.
   @prop({ type: Date })
   refundStartedAt?: Date;
+
+  // When Stripe reported that the accepted refund did not reach the customer. Retrying cannot fix that.
+  @prop({ type: Date })
+  refundFailedAt?: Date;
 }
 
 const PaymentOutcomeModel = (mongoose.models.PaymentOutcome ||
