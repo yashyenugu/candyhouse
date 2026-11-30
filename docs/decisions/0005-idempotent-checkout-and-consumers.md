@@ -12,6 +12,10 @@ Deduplicate where the effect is stored, and let the database decide:
 - **Refusing a paid order:** a payment ends as an order or as a refund, never both. Each writes a
   `paymentoutcomes` document whose `_id` is the payment id, so the first one wins. Confirming a refunded
   payment is refused even if the stock has come back, because Stripe still reports it as succeeded.
+- **Payments that are never confirmed:** `payment_intent.succeeded` starts a clock (30 minutes,
+  `UNCONFIRMED_PAYMENT_REFUND_MINUTES`). If the payment has no order when it runs out, a worker refunds it.
+  It claims the payment the same way, so a confirm arriving at that moment wins or loses cleanly. Only payments
+  carrying this service's metadata are touched.
 - **Stripe webhooks:** the Stripe event id is inserted under a unique index in the same transaction as the
   change it causes.
 - **`inventory.changed` in product-service:** the `eventId` is recorded in the same transaction as the update,
@@ -26,6 +30,7 @@ In product-service, a message that keeps failing, or can never succeed, goes to 
   what was paid for). A database or network failure leaves the payment alone so the client can retry.
 - A refund Stripe does not accept at once is retried by a worker in order-service, with growing delays up to
   an hour, until it is accepted. A refund that can never succeed stays in the logs for someone to act on.
-- A customer who pays and never confirms is still charged with no order.
+- Refunding unconfirmed payments depends on webhooks: the Stripe endpoint must send
+  `payment_intent.succeeded`, and `STRIPE_WEBHOOK_SECRET` must be set.
 - Processed event ids accumulate.
 - order-service's consumer has no dead-letter topic: it logs a failed `user` or `candy` message and moves on.

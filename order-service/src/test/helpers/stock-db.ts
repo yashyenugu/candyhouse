@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { NextFunction, Response } from 'express';
 import { RequestWithUser } from '@/interfaces/auth.interface';
+import AwaitingOrderModel from '@/models/awaiting-order.model';
 import CandyModel from '@/models/candy.model';
 import InventoryModel from '@/models/inventory.model';
 import OrderModel from '@/models/order.model';
@@ -14,6 +15,7 @@ import { UserModel } from '@/models/user.model';
 import { CartLine, cartDigest, cartTotalCents } from '@/services/cart';
 
 const models = [
+  AwaitingOrderModel,
   CandyModel,
   InventoryModel,
   OrderModel,
