@@ -1,4 +1,4 @@
-// Test-run setup. Both fixes are for ports on a machine where other things are listening.
+// Test-run setup: avoids failures from test files, and other programs, competing for the same machine.
 /* eslint-disable @typescript-eslint/no-var-requires */
 import { MongoMemoryReplSet, MongoMemoryServer } from 'mongodb-memory-server';
 
@@ -33,7 +33,9 @@ Test.prototype.end = function (this: any, fn: unknown) {
   return this;
 };
 
-// mongod can lose its port to another test file starting at the same moment, so start it again.
+// Two test files starting at the same moment can collide: mongod loses its port to the other one, or, on a
+// machine that still has to fetch the MongoDB binary, they trip over its lock file. Starting again works.
+const COLLISION = /already in use|UnableToUnlockLockfileError/i;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 for (const memory of [MongoMemoryServer, MongoMemoryReplSet] as any[]) {
   const create = memory.create.bind(memory);
@@ -42,7 +44,7 @@ for (const memory of [MongoMemoryServer, MongoMemoryReplSet] as any[]) {
       try {
         return await create(options);
       } catch (error) {
-        if (attempt === 3 || !/already in use/i.test(String(error))) throw error;
+        if (attempt === 3 || !COLLISION.test(String(error))) throw error;
       }
     }
   };
