@@ -9,6 +9,7 @@ import {
   inventoryEvents,
   ledgerSum,
   onHandOf,
+  retrievePaid,
   run,
   seedStockedCandy,
 } from './helpers/stock-db';
@@ -21,7 +22,7 @@ const controller = new OrderController();
 beforeAll(connectStockDb);
 afterAll(disconnectStockDb);
 beforeEach(async () => {
-  mockRetrieve.mockResolvedValue({ status: 'succeeded', amount: 200 });
+  mockRetrieve.mockImplementation(retrievePaid);
   await clearStockDb();
 });
 

@@ -64,7 +64,16 @@ const journey = async () => {
     assert.ok(items.some((c: Candy) => c.appId === candy.appId));
   });
 
+  await step("a cart with a made-up price is refused", async () => {
+    await assert.rejects(
+      request("POST", `${ORDER}/order`, { token: customer.token, body: { items: items({ ...candy, price: 0.01 }, 2), address: ADDRESS } }),
+      /price of .* is now/
+    );
+  });
   const paymentIntentId = await step("the customer pays for 2", () => pay(customer, candy, 2));
+  await step("confirming more than was paid for is refused", async () => {
+    await assert.rejects(confirm(customer, candy, 5, paymentIntentId), /do not match what was paid for/);
+  });
   const order = await step("the order is created", async () => {
     const created = await confirm(customer, candy, 2, paymentIntentId);
     assert.equal(created.status, "placed");

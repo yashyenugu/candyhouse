@@ -10,6 +10,7 @@ import ProcessedStripeEventModel from '@/models/processed-stripe-event.model';
 import ShipmentModel from '@/models/shipment.model';
 import StockLedgerModel from '@/models/stock-ledger.model';
 import { UserModel } from '@/models/user.model';
+import { CartLine, cartDigest, cartTotalCents } from '@/services/cart';
 
 const models = [CandyModel, InventoryModel, OrderModel, OutboxModel, ProcessedStripeEventModel, ShipmentModel, StockLedgerModel, UserModel];
 
@@ -59,10 +60,27 @@ export const item = (candy: string, qty: number) => ({
   photo: { url: 'u' },
 });
 
-export const checkoutReq = (candy: string, qty: number, paymentIntentId = 'pi_1') => ({
-  user: buyer,
-  body: { paymentIntentId, address: 'addr', items: [item(candy, qty)] },
+// What Stripe holds for a succeeded payment: the amount, and what order-service attached when starting it.
+export const paidIntent = (userId: unknown, lines: CartLine[]) => ({
+  status: 'succeeded',
+  amount: cartTotalCents(lines),
+  metadata: { userId: String(userId), cart: cartDigest(lines) },
 });
+
+const checkouts = new Map<string, { user: { _id: unknown }; body: { items: CartLine[] } }>();
+
+export const checkoutReq = (candy: string, qty: number, paymentIntentId = 'pi_1') => {
+  const req = { user: buyer, body: { paymentIntentId, address: 'addr', items: [item(candy, qty)] } };
+  checkouts.set(paymentIntentId, req);
+  return req;
+};
+
+// A Stripe lookup for requests made with checkoutReq: each was paid for exactly what it asks to confirm.
+export const retrievePaid = async (paymentIntentId: string) => {
+  const req = checkouts.get(paymentIntentId);
+  if (!req) throw new Error(`no checkout for ${paymentIntentId}`);
+  return paidIntent(req.user._id, req.body.items);
+};
 
 export const run = async (handler: (req: RequestWithUser, res: Response, next: NextFunction) => Promise<void>, req: object) => {
   const res = { send: jest.fn(), status: jest.fn().mockReturnThis(), json: jest.fn() };

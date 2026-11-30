@@ -20,6 +20,9 @@ const server = http.createServer((req, res) => {
 
     if (req.method === "POST" && path === "/v1/payment_intents") {
       const intent = { id: id("pi"), object: "payment_intent", amount: Number(form.get("amount")), currency: form.get("currency"), status: "requires_payment_method" };
+      intent.metadata = Object.fromEntries(
+        [...form].filter(([key]) => key.startsWith("metadata[")).map(([key, value]) => [key.slice("metadata[".length, -1), value])
+      );
       intent.client_secret = `${intent.id}_secret_${randomBytes(8).toString("hex")}`;
       intents.set(intent.id, intent);
       return send(200, intent);

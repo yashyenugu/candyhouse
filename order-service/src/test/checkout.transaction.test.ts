@@ -9,6 +9,7 @@ import { UserModel } from '@/models/user.model';
 import CandyModel from '@/models/candy.model';
 import InventoryModel from '@/models/inventory.model';
 import { OrderController } from '@/controllers/order.controller';
+import { paidIntent } from './helpers/stock-db';
 import { Status } from '@/utils/types/order';
 
 const mockRetrieve = jest.fn();
@@ -58,10 +59,11 @@ const seedCandy = async (appId: string, onHand: number) => {
   await InventoryModel.create({ candyId: appId, vendorId: 'vendor-1', onHand });
 };
 
-const checkoutReq = (candy: string, qty: number, paymentIntentId = 'pi_1') => ({
-  user: { _id: userId },
-  body: { paymentIntentId, address: 'addr', items: [item(candy, qty)] },
-});
+const carts = new Map<string, ReturnType<typeof item>[]>();
+const checkoutReq = (candy: string, qty: number, paymentIntentId = 'pi_1') => {
+  carts.set(paymentIntentId, [item(candy, qty)]);
+  return { user: { _id: userId }, body: { paymentIntentId, address: 'addr', items: [item(candy, qty)] } };
+};
 
 beforeAll(async () => {
   replset = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
@@ -76,7 +78,8 @@ afterAll(async () => {
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  mockRetrieve.mockResolvedValue({ status: 'succeeded', amount: 400 });
+  // Each payment was for exactly what its latest checkoutReq asks to confirm.
+  mockRetrieve.mockImplementation(async (id: string) => paidIntent(userId, carts.get(id) ?? []));
   mockCreateIntent.mockResolvedValue({ client_secret: 'cs_test' });
   await Promise.all([
     OrderModel.deleteMany({}),
