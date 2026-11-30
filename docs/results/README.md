@@ -66,15 +66,27 @@ depth even with the index, because every skipped index key is still walked (the 
 | `POST /order/confirm` | 10.0 ms | 50 ms | 207.0 ms | 274.7 ms |
 | All requests | 3.6 ms | 25.4 ms | 175 ms | 15.1 s |
 
-Two things this run showed:
+The slowest request (15 s) is not a checkout one: confirm peaked at 275 ms. The likely cause, not verified, is
+all 50 users signing up at once while user-service hashes passwords on its event loop.
 
-- **The store fell behind.** The outbox relay published at most 20 events a second while about 34 orders a
-  second were arriving. At the end of the run 995 events were still waiting, and for the 1,090 already
-  published the delay from order to publish was 17 s at p50 and 32 s at p95. Nothing was lost and checkout
-  was unaffected, since it checks stock in order-service, but the stock shown in the store was that far
-  behind.
-- **The 15 s maximum is not a checkout request** (confirm peaked at 275 ms). The likely cause, not verified,
-  is all 50 users signing up at once while user-service hashes passwords on its event loop.
+## How far the store lags under checkout load, before and after
+
+The same checkout load, measuring each outbox row from the order's commit to its publish. The relay used to
+publish one batch of 20 per second, below the roughly 34 orders a second arriving; it now takes batch after
+batch until the backlog is gone.
+
+| | Before | After |
+|---|---:|---:|
+| Events still waiting when the run ended | 995 | 32 |
+| Events published when the run ended | 1,090 | 2,018 |
+| Delay from order to publish, p50 | 17.0 s | 2.4 s |
+| Delay, p95 | 31.6 s | 2.8 s |
+| Delay, max | 33.5 s | 2.9 s |
+| Orders per second | 33.8 | 33.7 |
+| Confirm p95 | 50 ms | 47 ms |
+
+The remaining delay is mostly deliberate: the relay leaves rows younger than 2 s alone, which also accounts for
+the events still waiting at the end. The latency tables above are from the "before" run.
 
 ## Running the load tests
 
