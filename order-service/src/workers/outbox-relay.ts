@@ -1,6 +1,10 @@
 import { producer } from '@/lib/kafka';
 import OutboxModel from '@/models/outbox.model';
 import { logger } from '@utils/logger';
+import { withRequestId } from '@/lib/context';
+import { captureTraceContext, inSpan, SpanKind } from '@/lib/tracing';
+import { inventoryChanged } from '@/lib/business-metrics';
+import { INVENTORY_TOPIC } from '@/services/inventory';
 
 export interface OutboxRelayOptions {
   // How often to look for pending rows.
@@ -44,15 +48,20 @@ type ClaimedRow = NonNullable<Awaited<ReturnType<typeof claimNext>>>;
 
 // Delivery is at least once: if this process dies, or the lease runs out, between the send and the
 // update, the row is published again. Consumers drop the repeat by its eventId header.
-const publishRow = async (row: ClaimedRow): Promise<void> => {
+const publishRow = (row: ClaimedRow): Promise<void> => withRequestId(row.requestId, () => send(row));
+
+const send = async (row: ClaimedRow): Promise<void> => {
   const id = String(row._id);
   try {
     const messages = row.messages as { key: string; value: string }[];
     await producer.connect();
-    await producer.send({
-      topic: row.topic,
-      // The id must be the same on every attempt: outbox row id plus the message's position.
-      messages: messages.map((message, position) => ({ ...message, headers: { eventId: `${id}:${position}` } })),
+    await inSpan(`${row.topic} publish`, SpanKind.PRODUCER, row.trace, () => {
+      const carried = { ...captureTraceContext(), ...(row.requestId ? { 'x-request-id': row.requestId } : {}) };
+      return producer.send({
+        topic: row.topic,
+        // The id must be the same on every attempt: outbox row id plus the message's position.
+        messages: messages.map((message, position) => ({ ...message, headers: { ...carried, eventId: `${id}:${position}` } })),
+      });
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -63,6 +72,7 @@ const publishRow = async (row: ClaimedRow): Promise<void> => {
   }
 
   await OutboxModel.updateOne({ _id: row._id }, { $set: { status: 'sent', sentAt: new Date() }, $unset: { leasedAt: '', lastError: '' } });
+  if (row.topic === INVENTORY_TOPIC) inventoryChanged.inc(Array.isArray(row.messages) ? row.messages.length : 1);
   logger.info(`[outbox] published id=${id} topic=${row.topic}`);
 };
 

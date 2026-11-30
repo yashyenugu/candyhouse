@@ -1,0 +1,10 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: candyhouse-slo
+  labels:
+    release: {{ .Values.monitoring.prometheusRelease }}
+spec:
+  {{- .Files.Get "rules/slo.rules.yaml" | nindent 2 }}
+{{- end }}

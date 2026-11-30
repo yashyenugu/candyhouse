@@ -1,9 +1,11 @@
 import { Kafka } from "kafkajs";
+import { kafkaLogCreator } from "./logger";
 import * as dotenv from "dotenv";
 dotenv.config();
 
 const kafka = new Kafka({
   clientId: "user-service",
+  logCreator: kafkaLogCreator,
   brokers: [process.env.KAFKA_URL || 'candyhouse-kafka:9092'],
   connectionTimeout: 5000,
   requestTimeout: 10000,

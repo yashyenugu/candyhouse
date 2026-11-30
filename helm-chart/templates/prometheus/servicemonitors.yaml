@@ -1,0 +1,19 @@
+{{- if .Values.monitoring.enabled }}
+{{- range list .Values.userService.name .Values.productService.name .Values.orderService.name }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ . }}
+  labels:
+    release: {{ $.Values.monitoring.prometheusRelease }}
+spec:
+  selector:
+    matchLabels:
+      app: {{ . }}
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 15s
+{{- end }}
+{{- end }}

@@ -3,6 +3,8 @@ import { v4 as uuidv4 } from 'uuid';
 import InventoryModel from '@/models/inventory.model';
 import OutboxModel from '@/models/outbox.model';
 import StockLedgerModel, { StockChangeType } from '@/models/stock-ledger.model';
+import { currentRequestId } from '@/lib/context';
+import { captureTraceContext } from '@/lib/tracing';
 
 export const INVENTORY_TOPIC = 'inventory.changed';
 
@@ -42,7 +44,14 @@ export const applyStockChange = async (change: StockChange, session: ClientSessi
   await StockLedgerModel.create([{ candyId, type, delta, refType, refId, at }], { session });
 
   const event = { candyId, eventId: uuidv4(), delta, onHand: inventory.onHand, version: inventory.version, at };
-  await OutboxModel.create([{ topic: INVENTORY_TOPIC, messages: [{ key: candyId, value: JSON.stringify(event) }], status: 'pending' }], { session });
+  const outbox = {
+    topic: INVENTORY_TOPIC,
+    messages: [{ key: candyId, value: JSON.stringify(event) }],
+    status: 'pending',
+    requestId: currentRequestId(),
+    trace: captureTraceContext(),
+  };
+  await OutboxModel.create([outbox], { session });
 
   return inventory;
 };

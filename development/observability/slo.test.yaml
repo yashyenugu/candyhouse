@@ -1,0 +1,49 @@
+# promtool test rules development/observability/slo.test.yaml
+rule_files:
+  - ../../helm-chart/rules/slo.rules.yaml
+evaluation_interval: 1m
+tests:
+  # Half of all confirms take longer than 2s: both alerts fire.
+  - interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{route="/order/confirm",le="2"}'
+        values: '0+50x420'
+      - series: 'http_request_duration_seconds_count{route="/order/confirm"}'
+        values: '0+100x420'
+    promql_expr_test:
+      - expr: slo:checkout_confirm_slow:ratio_rate1h
+        eval_time: 2h
+        exp_samples:
+          - labels: 'slo:checkout_confirm_slow:ratio_rate1h'
+            value: 0.5
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: CheckoutLatencyBudgetBurningFast
+        exp_alerts:
+          - exp_labels:
+              severity: page
+            exp_annotations:
+              summary: Checkout confirm is far too slow
+              description: '50% of confirms took over 2s in the last hour; at this rate the 7 day budget is gone in about 12 hours.'
+      - eval_time: 7h
+        alertname: CheckoutLatencyBudgetBurningSlowly
+        exp_alerts:
+          - exp_labels:
+              severity: ticket
+            exp_annotations:
+              summary: Checkout confirm is slower than the objective allows
+              description: '50% of confirms took over 2s in the last 6 hours.'
+  # One slow confirm in two hundred is within the objective: nothing fires.
+  - interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_bucket{route="/order/confirm",le="2"}'
+        values: '0+199x420'
+      - series: 'http_request_duration_seconds_count{route="/order/confirm"}'
+        values: '0+200x420'
+    alert_rule_test:
+      - eval_time: 7h
+        alertname: CheckoutLatencyBudgetBurningFast
+        exp_alerts: []
+      - eval_time: 7h
+        alertname: CheckoutLatencyBudgetBurningSlowly
+        exp_alerts: []

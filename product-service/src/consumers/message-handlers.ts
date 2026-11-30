@@ -6,6 +6,7 @@ import { UserModel } from '@/models/user.model';
 import { inventoryChangedSchema } from '@/utils/schemas/candy';
 import { userSchema } from '@/utils/schemas/user';
 import { invalidateCandy } from '@/utils/candy-cache';
+import { inventoryEvents } from '@/lib/business-metrics';
 
 // A failure that retrying cannot fix (malformed payload, unknown candy). It goes straight to the DLQ.
 export class PermanentError extends Error {}
@@ -29,6 +30,7 @@ export const handleInventoryMessage = async (value: string): Promise<InventoryRe
   // A failure throws, so the event is retried.
   const candy = await CandyModel.findOne({ appId: candyId }, { _id: 1 });
   if (candy) await invalidateCandy(String(candy._id));
+  inventoryEvents.inc({ result });
   return result;
 };
 

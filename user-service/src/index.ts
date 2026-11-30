@@ -1,3 +1,4 @@
+import { METRICS_PORT, tracing } from "./instrument";
 import * as dotenv from "dotenv";
 import express from "express";
 import cors from "cors";
@@ -9,8 +10,12 @@ import { isProducerConnected, producer } from "./lib/kafka";
 import mongoose from "mongoose";
 import { Lifecycle } from "./lib/lifecycle";
 import { healthRouter } from "./routers/health.route";
+import { captureConsole } from "./lib/logger";
+import { metricsMiddleware, startMetricsServer } from "./lib/metrics";
+import { requestContext } from "./middleware/request-context.middleware";
 import { getRedis } from "./lib/redis";
 
+captureConsole();
 dotenv.config();
 ValidateEnv()
 
@@ -28,13 +33,16 @@ app.set("trust proxy", Number(process.env.TRUST_PROXY) || false);
 const lifecycle = new Lifecycle();
 // First, so that nothing else runs for a request refused during shutdown.
 app.use(lifecycle.middleware);
+app.use(metricsMiddleware);
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
+app.use(requestContext);
 
 
 
 (async () => {
+  const metrics = startMetricsServer(METRICS_PORT);
   const redis = getRedis();
   if (!redis) console.warn("RATE LIMITING IS OFF: set REDIS_HOST or REDIS_USE_SENTINEL=true");
 
@@ -58,6 +66,8 @@ app.use(express.json());
   lifecycle.handleSignals(server, [
     { name: "kafka producer", close: () => producer.disconnect() },
     { name: "mongo", close: () => mongoose.disconnect() },
+    { name: "metrics", close: async () => metrics.close() },
+    { name: "tracing", close: async () => tracing?.shutdown() },
     { name: "redis", close: async () => redis?.disconnect() },
   ]);
 

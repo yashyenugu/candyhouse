@@ -1,3 +1,4 @@
+import { METRICS_PORT, tracing } from './instrument';
 import { App } from '@/app';
 import { ValidateEnv } from '@utils/validateEnv';
 import { OrderRoute } from './routes/order.route';
@@ -15,8 +16,15 @@ import mongoose from 'mongoose';
 import { Lifecycle } from './lib/lifecycle';
 import { HealthRoute } from './routes/health.route';
 
+import { captureConsole } from './lib/logger';
+import { startMetricsServer } from './lib/metrics';
+import { handlingMessage } from './lib/messaging';
+
+captureConsole();
+
 const start = async () => {
   ValidateEnv();
+  const metrics = startMetricsServer(METRICS_PORT);
   const redis = getRedis();
   if (!redis) logger.warn('RATE LIMITING IS OFF: set REDIS_HOST or REDIS_USE_SENTINEL=true');
 
@@ -37,6 +45,8 @@ const start = async () => {
     { name: 'outbox relay', close: stopOutboxRelay },
     { name: 'kafka producer', close: () => producer.disconnect() },
     { name: 'mongo', close: () => mongoose.disconnect() },
+    { name: 'metrics', close: async () => metrics.close() },
+    { name: 'tracing', close: async () => tracing?.shutdown() },
     { name: 'redis', close: async () => redis?.disconnect() },
   ]);
 
@@ -48,15 +58,18 @@ const start = async () => {
   await consumer.run({
     eachMessage: async ({ topic, message }) => {
       if (!message.value) return;
-      try {
-        if (topic === 'candy') {
-          await handleCandyMessage(message.value.toString());
-        } else if (topic === 'user') {
-          await handleUserMessage(message.value.toString());
+      const value = message.value.toString();
+      await handlingMessage(topic, message.headers, async () => {
+        try {
+          if (topic === 'candy') {
+            await handleCandyMessage(value);
+          } else if (topic === 'user') {
+            await handleUserMessage(value);
+          }
+        } catch (err) {
+          logger.error(`handling ${topic} message failed: ${err instanceof Error ? err.message : String(err)}`);
         }
-      } catch (err) {
-        console.log(err);
-      }
+      });
     },
   });
 

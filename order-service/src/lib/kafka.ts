@@ -1,7 +1,9 @@
 import { Kafka } from 'kafkajs';
+import { kafkaLogCreator } from './logger';
 
 const kafka = new Kafka({
   clientId: 'order-service',
+  logCreator: kafkaLogCreator,
   brokers: [process.env.KAFKA_URL || 'candyhouse-kafka:9092'],
   connectionTimeout: 5000,
   requestTimeout: 10000,
