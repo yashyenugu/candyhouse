@@ -94,11 +94,13 @@ export const useVendorCatalogQuery = () =>
     },
   });
 
-export const useCandyByIdQuery = (id: string) => {
+export const useCandyByIdQuery = (id?: string) => {
   const { data, isLoading } = useQuery<Candy>({
     queryKey: [PRODUCT_RQ.CANDY, id],
+    // On a reload the router has no id on the first render.
+    enabled: Boolean(id),
     queryFn: async () => {
-      const response = await axios.get(`/candy/${id}`, {});
+      const response = await axios.get(`/candy/${String(id)}`, {});
 
       return response.data;
     },
