@@ -447,7 +447,7 @@ const Cart: NextPageWithLayout = () => {
                         state: "",
                         zipCode: "",
                       }}
-                      onSubmit={(values) => {
+                      onSubmit={(values, { setSubmitting }) => {
                         // Concatenate address fields into a single string
                         const addressParts = [
                           values.street.trim(),
@@ -465,6 +465,8 @@ const Cart: NextPageWithLayout = () => {
                         createOrder(
                           { items, address: fullAddress },
                           {
+                            // Without this the form stays disabled after a refusal.
+                            onSettled: () => setSubmitting(false),
                             onSuccess: (data: { clientSecret?: string } | any) => {
                               const cs = data?.clientSecret;
                               if (typeof cs === 'string') {
