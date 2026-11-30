@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import CandyModel from '@/models/candy.model';
 import PendingCandyModel from '@/models/pending-candy.model';
+import InventoryModel from '@/models/inventory.model';
 import { UserModel } from '@/models/user.model';
 import { handleCandyMessage, handleUserMessage } from '@/consumers/message-handlers';
 
@@ -17,7 +18,6 @@ const candyEvent = (overrides = {}) =>
     name: 'gummy',
     description: 'd',
     price: 2,
-    quantity: 5,
     photo: { url: 'u', publicId: 'p' },
     appId: 'candy-1',
     vendor: VENDOR_APP_ID,
@@ -27,7 +27,7 @@ const candyEvent = (overrides = {}) =>
 beforeAll(async () => {
   mongod = await MongoMemoryServer.create();
   await mongoose.connect(mongod.getUri());
-  await Promise.all([UserModel.init(), CandyModel.init(), PendingCandyModel.init()]);
+  await Promise.all([UserModel.init(), CandyModel.init(), PendingCandyModel.init(), InventoryModel.init()]);
 });
 
 afterAll(async () => {
@@ -36,7 +36,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([UserModel.deleteMany({}), CandyModel.deleteMany({}), PendingCandyModel.deleteMany({})]);
+  await Promise.all([UserModel.deleteMany({}), CandyModel.deleteMany({}), PendingCandyModel.deleteMany({}), InventoryModel.deleteMany({})]);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -57,12 +57,12 @@ describe('candy event arriving before its vendor user event', () => {
   });
 
   it('keeps only the latest event for a parked candy', async () => {
-    await handleCandyMessage(candyEvent({ quantity: 1 }));
-    await handleCandyMessage(candyEvent({ quantity: 7 }));
+    await handleCandyMessage(candyEvent({ price: 1 }));
+    await handleCandyMessage(candyEvent({ price: 7 }));
     expect(await PendingCandyModel.countDocuments()).toBe(1);
 
     await handleUserMessage(userEvent());
-    expect((await CandyModel.findOne({ appId: 'candy-1' }))?.quantity).toBe(7);
+    expect((await CandyModel.findOne({ appId: 'candy-1' }))?.price).toBe(7);
   });
 
   it('applies every candy parked for a vendor and leaves other vendors parked', async () => {
@@ -82,11 +82,21 @@ describe('handleCandyMessage', () => {
   it('creates the candy, then updates it on a later event', async () => {
     await handleUserMessage(userEvent());
     expect(await handleCandyMessage(candyEvent())).toBe(true);
-    expect(await handleCandyMessage(candyEvent({ quantity: 9 }))).toBe(true);
+    expect(await handleCandyMessage(candyEvent({ price: 9 }))).toBe(true);
 
     const candies = await CandyModel.find({ appId: 'candy-1' });
     expect(candies).toHaveLength(1);
-    expect(candies[0].quantity).toBe(9);
+    expect(candies[0].price).toBe(9);
+  });
+
+  it('opens a new candy with no stock and never takes stock from an event', async () => {
+    await handleUserMessage(userEvent());
+    await handleCandyMessage(candyEvent({ quantity: 50 }));
+    expect(await InventoryModel.findOne({ candyId: 'candy-1' })).toMatchObject({ onHand: 0, vendorId: VENDOR_APP_ID });
+
+    await InventoryModel.updateOne({ candyId: 'candy-1' }, { onHand: 4 });
+    await handleCandyMessage(candyEvent({ quantity: 50 }));
+    expect((await InventoryModel.findOne({ candyId: 'candy-1' }))?.onHand).toBe(4);
   });
 
   it('rejects a malformed event', async () => {

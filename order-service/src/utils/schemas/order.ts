@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Status } from '../types/order';
 const itemSchema = z.object({
-  qty: z.number().min(1),
+  qty: z.number().int().min(1),
   candy: z.string({ required_error: 'Candy id required' }),
   photo: z.object({
     url: z.string(),
@@ -14,7 +14,7 @@ const itemSchema = z.object({
 export const orderInputSchema = z.object({
   items: z
     .object({
-      qty: z.number().min(1),
+      qty: z.number().int().min(1),
       candy: z.string({ required_error: 'Candy id required' }),
       photo: z.object({
         url: z.string(),
@@ -46,7 +46,7 @@ export const orderConfirmSchema = z.object({
   paymentIntentId: z.string({ required_error: 'Payment Intent ID required' }),
   items: z
     .object({
-      qty: z.number().min(1),
+      qty: z.number().int().min(1),
       // Accept either appId (from frontend cart) or candy (backend format)
       appId: z.string().optional(),
       candy: z.string().optional(),
@@ -67,7 +67,7 @@ export const orderConfirmSchema = z.object({
 export const orderUpdateSchema = z.object({
   items: z
     .object({
-      qty: z.number().min(1),
+      qty: z.number().int().min(1),
       candy: z.string({ required_error: 'Candy id required' }),
       photo: z.object({
         url: z.string(),

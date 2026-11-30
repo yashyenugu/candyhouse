@@ -72,7 +72,7 @@ export class CandyController {
 
   public update = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { name, description, price, quantity, photo }: z.infer<typeof candyUpdateSchema> = req.body;
+      const { name, description, price, photo }: z.infer<typeof candyUpdateSchema> = req.body;
       const { id } = req.params;
 
       const vendorId = req.user._id;
@@ -93,7 +93,6 @@ export class CandyController {
       const candy = await CandyModel.findByIdAndUpdate(id, {
         name,
         price,
-        quantity,
         description,
         photo,
       });
@@ -108,22 +107,22 @@ export class CandyController {
   };
   public create = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { name, description, price, quantity, photo }: z.infer<typeof candySchema> = req.body;
+      const { name, description, price, photo }: z.infer<typeof candySchema> = req.body;
 
       const vendorId = req.user._id;
 
       const candy = await CandyModel.create({
         name,
         price,
-        quantity,
         description,
         vendor: vendorId,
         photo,
         appId: uuidv4(),
       });
 
-      const candyObj = candy.toObject();
-      candyObj.vendor = req.user.appId;
+      // Stock is not part of the catalog event: order-service owns it.
+      const { displayStock, stockVersion, ...listing } = candy.toObject();
+      const candyObj = { ...listing, vendor: req.user.appId };
 
       await producer.connect();
       await producer.send({

@@ -6,7 +6,8 @@ export type Candy = {
   photo: Photo;
   vendor: string;
   price: number;
-  quantity: number;
+  // Stock on hand as last reported by the warehouse. Read-only.
+  displayStock: number;
 };
 
 export type PaginatedCandyResponse = {
@@ -22,7 +23,6 @@ export type CandyCreateBody = {
   name: string;
   description: string;
   price: number;
-  quantity: number;
   photo: Photo;
 };
 

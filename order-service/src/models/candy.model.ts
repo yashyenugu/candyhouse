@@ -4,6 +4,7 @@ import { prop, modelOptions, getModelForClass, pre } from '@typegoose/typegoose'
 import { User } from '@models/user.model';
 import { Photo } from '@models/photo.model';
 
+// A read-only copy of product-service's catalog, kept up to date by candy events. Stock lives in Inventory.
 @index({ name: 1 }, { unique: true })
 export class Candy {
   readonly _id!: string;
@@ -37,13 +38,6 @@ export class Candy {
     required: [true, 'Candy must have a app specific id'],
   })
   appId!: string;
-
-  @prop({
-    required: true,
-    min: [0, 'Quantity must be at least 0'],
-    type: Number,
-  })
-  quantity!: number;
 
   @prop({
     type: mongoose.SchemaTypes.ObjectId,

@@ -3,7 +3,7 @@ import { ZodError } from 'zod';
 import CandyModel from '@/models/candy.model';
 import ProcessedEventModel from '@/models/processed-event.model';
 import { UserModel } from '@/models/user.model';
-import { candyQuantityUpdateSchema } from '@/utils/schemas/candy';
+import { inventoryChangedSchema } from '@/utils/schemas/candy';
 import { userSchema } from '@/utils/schemas/user';
 
 // A failure that retrying cannot fix (malformed payload, unknown candy). It goes straight to the DLQ.
@@ -14,30 +14,35 @@ export const isPermanentError = (error: unknown): boolean =>
 
 const isDuplicateKey = (error: unknown): boolean => (error as { code?: number })?.code === 11000;
 
-export type QuantityResult = 'applied' | 'duplicate';
+export type InventoryResult = 'applied' | 'stale' | 'duplicate';
 
-// Applies a stock delta at most once per event id. The id insert and the $inc commit in one
-// transaction, so a crash can neither double-apply nor drop an event. Needs a replica set.
-// Events without an id (published before ids existed) are applied without deduplication.
-export const handleQuantityMessage = async (key: string | undefined, value: string, eventId?: string): Promise<QuantityResult> => {
-  if (!key) throw new PermanentError('quantity message has no key (candy appId)');
-  const { quantity } = candyQuantityUpdateSchema.parse(JSON.parse(value));
-
-  if (!eventId) {
-    console.warn(`quantity event for ${key} has no eventId; applying without deduplication`);
-    const result = await CandyModel.updateOne({ appId: key }, { $inc: { quantity } });
-    if (result.matchedCount === 0) throw new PermanentError(`quantity event for unknown candy ${key}`);
-    return 'applied';
-  }
+// Sets the displayed stock to the count order-service reports. The event id insert and the update
+// commit in one transaction, so a redelivery is a no-op. Events can arrive out of order (a retried
+// publish, several relay instances), so one older than what is stored is ignored. Needs a replica set.
+export const handleInventoryMessage = async (value: string): Promise<InventoryResult> => {
+  const { candyId, eventId, onHand, version } = inventoryChangedSchema.parse(JSON.parse(value));
 
   const session = await mongoose.startSession();
   try {
+    let result: InventoryResult = 'applied';
     await session.withTransaction(async () => {
       await ProcessedEventModel.create([{ eventId }], { session });
-      const result = await CandyModel.updateOne({ appId: key }, { $inc: { quantity } }, { session });
-      if (result.matchedCount === 0) throw new PermanentError(`quantity event for unknown candy ${key}`);
+      // $not also matches candies that predate stockVersion.
+      const updated = await CandyModel.updateOne(
+        { appId: candyId, stockVersion: { $not: { $gte: version } } },
+        { $set: { displayStock: onHand, stockVersion: version } },
+        { session },
+      );
+      if (updated.matchedCount > 0) {
+        result = 'applied';
+        return;
+      }
+      if (!(await CandyModel.exists({ appId: candyId }).session(session))) {
+        throw new PermanentError(`inventory event for unknown candy ${candyId}`);
+      }
+      result = 'stale';
     });
-    return 'applied';
+    return result;
   } catch (error) {
     // The id was already recorded: this is a redelivery (or a concurrent twin that won the race).
     if (isDuplicateKey(error)) return 'duplicate';

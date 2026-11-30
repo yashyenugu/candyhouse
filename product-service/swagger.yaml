@@ -50,7 +50,7 @@ paths:
                     name: "chocolate bar"
                     description: "Delicious dark chocolate bar with 70% cocoa"
                     price: 2.99
-                    quantity: 50
+                    displayStock: 50
                     appId: "candy-123-uuid"
                     vendor:
                       _id: "64f1a2b3c4d5e6f7g8h9i0j2"
@@ -80,7 +80,6 @@ paths:
               name: "gummy bears"
               description: "Colorful fruit-flavored gummy bears"
               price: 1.99
-              quantity: 100
               photo:
                 url: "https://res.cloudinary.com/candyhouse/image/upload/v123/candies/gummy.jpg"
                 publicId: "candies/gummy"
@@ -96,7 +95,7 @@ paths:
                 name: "gummy bears"
                 description: "Colorful fruit-flavored gummy bears"
                 price: 1.99
-                quantity: 100
+                displayStock: 100
                 appId: "candy-789-uuid"
                 vendor: "64f1a2b3c4d5e6f7g8h9i0j2"
                 photo:
@@ -152,7 +151,7 @@ paths:
                     name: "chocolate truffle"
                     description: "Premium Belgian chocolate truffle"
                     price: 4.99
-                    quantity: 25
+                    displayStock: 25
                     appId: "candy-abc-uuid"
                     vendor: "64f1a2b3c4d5e6f7g8h9i0j2"
                     photo:
@@ -191,7 +190,7 @@ paths:
                 name: "milk chocolate bar"
                 description: "Creamy milk chocolate bar with almonds"
                 price: 3.49
-                quantity: 75
+                displayStock: 75
                 appId: "candy-def-uuid"
                 vendor: "64f1a2b3c4d5e6f7g8h9i0j2"
                 photo:
@@ -232,7 +231,6 @@ paths:
               name: "premium dark chocolate"
               description: "85% dark chocolate bar with sea salt"
               price: 5.99
-              quantity: 30
               photo:
                 url: "https://res.cloudinary.com/candyhouse/image/upload/v124/candies/dark-choc.jpg"
                 publicId: "candies/dark-choc"
@@ -248,7 +246,7 @@ paths:
                 name: "premium dark chocolate"
                 description: "85% dark chocolate bar with sea salt"
                 price: 5.99
-                quantity: 30
+                displayStock: 30
                 appId: "candy-def-uuid"
                 vendor: "64f1a2b3c4d5e6f7g8h9i0j2"
                 photo:
@@ -365,10 +363,11 @@ components:
           minimum: 0
           description: Candy price in USD
           example: 2.99
-        quantity:
+        displayStock:
           type: integer
           minimum: 0
-          description: Available quantity in stock
+          readOnly: true
+          description: Stock on hand as last reported by order-service
           example: 50
         appId:
           type: string
@@ -393,7 +392,7 @@ components:
         - name
         - description
         - price
-        - quantity
+        - displayStock
         - appId
         - vendor
         - photo
@@ -422,18 +421,12 @@ components:
           minimum: 0
           description: Candy price in USD
           example: 1.99
-        quantity:
-          type: integer
-          minimum: 0
-          description: Initial stock quantity
-          example: 100
         photo:
           $ref: '#/components/schemas/Photo'
       required:
         - name
         - description
         - price
-        - quantity
         - photo
 
     CandyUpdate:
@@ -452,10 +445,6 @@ components:
           type: number
           minimum: 0
           description: Updated price in USD
-        quantity:
-          type: integer
-          minimum: 0
-          description: Updated stock quantity
         photo:
           $ref: '#/components/schemas/Photo'
       description: All fields are optional for partial updates

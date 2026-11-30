@@ -7,6 +7,7 @@ import {
   Heading,
   Input,
   Stack,
+  Text,
 } from "@chakra-ui/react";
 
 import Image from "next/image";
@@ -58,7 +59,6 @@ const CreateCandy: NextPageWithLayout = () => {
                 name: "",
                 description: "",
                 price: 0,
-                quantity: 0,
               }}
               //validationSchema={toFormikValidationSchema(candySchema)}
               validate={(values) => {
@@ -101,7 +101,6 @@ const CreateCandy: NextPageWithLayout = () => {
                     mutate({
                       ...values,
                       price: Number(values.price),
-                      quantity: Number(values.quantity),
                       photo,
                     });
                   });
@@ -118,7 +117,9 @@ const CreateCandy: NextPageWithLayout = () => {
                   />
 
                   <NumberInputControl name="price" label="Price" allowDecimals />
-                  <NumberInputControl name="quantity" label="Quantity" />
+                  <Text mb={2} fontSize="sm" textColor="gray.500">
+                    New candies start with no stock. Send some from the Shipments page.
+                  </Text>
                   <Input
                     display="none"
                     type="file"

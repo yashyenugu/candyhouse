@@ -4,7 +4,6 @@ export const candySchema = z.object({
   name: z.string(),
   description: z.string(),
   price: z.number(),
-  quantity: z.number(),
   photo: z.object({
     url: z.string(),
     publicId: z.string(),
@@ -16,7 +15,6 @@ export const candyUpdateSchema = z.object({
   name: z.string().optional(),
   description: z.string().optional(),
   price: z.number().optional(),
-  quantity: z.number().optional(),
   photo: z
     .object({
       url: z.string().optional(),
@@ -40,6 +38,11 @@ export const candyByIdSchema = z.object({
   id: z.string({ required_error: 'Candy Id required' }),
 });
 
-export const candyQuantityUpdateSchema = z.object({
-  quantity: z.number(),
+export const inventoryChangedSchema = z.object({
+  candyId: z.string(),
+  eventId: z.string(),
+  delta: z.number(),
+  onHand: z.number().min(0),
+  version: z.number().int(),
+  at: z.string(),
 });

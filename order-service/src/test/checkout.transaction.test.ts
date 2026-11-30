@@ -4,7 +4,9 @@ import { NextFunction, Response } from 'express';
 import { RequestWithUser } from '@/interfaces/auth.interface';
 import OrderModel from '@/models/order.model';
 import OutboxModel from '@/models/outbox.model';
+import StockLedgerModel from '@/models/stock-ledger.model';
 import CandyModel from '@/models/candy.model';
+import InventoryModel from '@/models/inventory.model';
 import { OrderController } from '@/controllers/order.controller';
 import { Status } from '@/utils/types/order';
 
@@ -36,16 +38,17 @@ const run = async (handler: (req: RequestWithUser, res: Response, next: NextFunc
   return { res, next };
 };
 
-const seedCandy = (appId: string, quantity: number) =>
-  CandyModel.create({
+const seedCandy = async (appId: string, onHand: number) => {
+  await CandyModel.create({
     name: appId,
     description: 'd',
     price: 2,
     appId,
-    quantity,
     vendor: new mongoose.Types.ObjectId(),
     photo: { url: 'u', publicId: 'p' },
   });
+  await InventoryModel.create({ candyId: appId, vendorId: 'vendor-1', onHand });
+};
 
 const checkoutReq = (candy: string, qty: number, paymentIntentId = 'pi_1') => ({
   user: { _id: userId },
@@ -55,7 +58,7 @@ const checkoutReq = (candy: string, qty: number, paymentIntentId = 'pi_1') => ({
 beforeAll(async () => {
   replset = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(replset.getUri());
-  await Promise.all([OrderModel.init(), OutboxModel.init(), CandyModel.init()]);
+  await Promise.all([OrderModel.init(), OutboxModel.init(), CandyModel.init(), InventoryModel.init(), StockLedgerModel.init()]);
 });
 
 afterAll(async () => {
@@ -67,7 +70,13 @@ beforeEach(async () => {
   jest.clearAllMocks();
   mockRetrieve.mockResolvedValue({ status: 'succeeded', amount: 400 });
   mockCreateIntent.mockResolvedValue({ client_secret: 'cs_test' });
-  await Promise.all([OrderModel.deleteMany({}), OutboxModel.deleteMany({}), CandyModel.deleteMany({})]);
+  await Promise.all([
+    OrderModel.deleteMany({}),
+    OutboxModel.deleteMany({}),
+    CandyModel.deleteMany({}),
+    InventoryModel.deleteMany({}),
+    StockLedgerModel.deleteMany({}),
+  ]);
 });
 
 describe('transactions', () => {
@@ -97,7 +106,7 @@ describe('confirmAndCreate', () => {
     expect(await OrderModel.countDocuments()).toBe(1);
     const outbox = await OutboxModel.find();
     expect(outbox).toHaveLength(1);
-    expect(outbox[0].messages).toEqual([{ key: 'c1', value: JSON.stringify({ quantity: -2 }) }]);
+    expect(outbox[0].topic).toBe('inventory.changed');
     expect(outbox[0].status).toBe('pending');
     expect(mockSend).not.toHaveBeenCalled();
   });
@@ -162,13 +171,15 @@ describe('idempotent checkout', () => {
 
 describe('cancel', () => {
   it('cancels and records a positive restock delta', async () => {
+    await seedCandy('c1', 0);
     const order = await OrderModel.create({ user: userId, items: [item('c1', 2)], address: 'a', price: 4, paymentId: 'pi_c' });
     const { next } = await run(controller.cancel, { user: { _id: userId }, params: { id: order._id.toString() } });
 
     expect(next).not.toHaveBeenCalled();
     expect((await OrderModel.findById(order._id))?.status).toBe(Status.Cancelled);
     const outbox = await OutboxModel.findOne();
-    expect(outbox?.messages).toEqual([{ key: 'c1', value: JSON.stringify({ quantity: 2 }) }]);
+    expect(outbox?.topic).toBe('inventory.changed');
+    expect((await InventoryModel.findOne({ candyId: 'c1' }))?.onHand).toBe(2);
     expect(outbox?.status).toBe('pending');
     expect(mockSend).not.toHaveBeenCalled();
   });
@@ -191,10 +202,10 @@ describe('cancel', () => {
 });
 
 describe('stock', () => {
-  const localQuantity = async (appId: string) => (await CandyModel.findOne({ appId }))?.quantity;
+  const localQuantity = async (candyId: string) => (await InventoryModel.findOne({ candyId }))?.onHand;
   const owner = { _id: userId, role: 'user' };
 
-  it("decrements this service's copy on checkout and restores it on cancel", async () => {
+  it('decrements stock on checkout and restores it on cancel', async () => {
     await seedCandy('c1', 5);
     const { res } = await run(controller.confirmAndCreate, { ...checkoutReq('c1', 2), user: owner });
     expect(await localQuantity('c1')).toBe(3);

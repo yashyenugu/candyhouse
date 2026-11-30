@@ -46,7 +46,7 @@ const CartItem: React.FC<CartItemProps> = ({ candy }) => {
         >
           <Button
             size="sm"
-            isDisabled={candy.qty >= candy.quantity}
+            isDisabled={candy.qty >= candy.displayStock}
             onClick={() => {
               dispatch(addCandyToCart({ candy }));
             }}

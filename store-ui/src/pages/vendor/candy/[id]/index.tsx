@@ -30,6 +30,7 @@ import {
   useUpdateCandyMutation,
 } from "@/api/candy";
 import Seo from "@/components/shared/seo";
+import InventoryOnHand from "@/components/inventory-on-hand";
 
 const Candy: NextPageWithLayout = () => {
   const router = useRouter();
@@ -107,7 +108,6 @@ const Candy: NextPageWithLayout = () => {
                       mutate({
                         ...values,
                         price: Number(values.price),
-                        quantity: Number(values.quantity),
                         photo,
                       });
                     });
@@ -115,7 +115,6 @@ const Candy: NextPageWithLayout = () => {
                     mutate({
                       ...values,
                       price: Number(values.price),
-                      quantity: Number(values.quantity),
                     });
                   }
                 }}
@@ -136,7 +135,7 @@ const Candy: NextPageWithLayout = () => {
                         />
 
                         <NumberInputControl name="price" label="Price" allowDecimals />
-                        <NumberInputControl name="quantity" label="Quantity" />
+                        <InventoryOnHand count={candy.displayStock} />
                         <Input
                           display="none"
                           type="file"
@@ -148,7 +147,7 @@ const Candy: NextPageWithLayout = () => {
                       <>
                         <Text>Name: {candy.name}</Text>
                         <Text>Description: {candy.description}</Text>
-                        <Text>Quantity: {candy.quantity}</Text>
+                        <InventoryOnHand count={candy.displayStock} />
                         <Text>Price: {candy.price}</Text>
 
                         {/* <Image

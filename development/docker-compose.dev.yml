@@ -80,10 +80,14 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        for t in user candy quantity; do
+        # TODO: remove "quantity" once no deployed service uses it.
+        for t in user candy quantity user.dlq inventory.changed.dlq; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
             --topic $$t --partitions 1 --replication-factor 1
         done
+        # Keyed by candy id, so one candy's events stay in one partition.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic inventory.changed --partitions 3 --replication-factor 1
     networks:
       - candyhouse-dev
 
