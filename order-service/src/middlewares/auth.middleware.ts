@@ -23,7 +23,8 @@ export const AuthMiddleware = (allowedRoles: string[]) => async (req: RequestWit
     if (Authorization) {
       let decodedToken: DataStoredInToken;
       try {
-        decodedToken = (await verify(Authorization, SECRET_KEY)) as DataStoredInToken;
+        // Only access tokens are accepted; a refresh token has another audience.
+        decodedToken = (await verify(Authorization, SECRET_KEY, { audience: 'candyhouse:access' })) as unknown as DataStoredInToken;
         console.log(`[AuthMiddleware] Token verified. appId: ${decodedToken.appId}`);
       } catch (verifyError) {
         console.error('[AuthMiddleware] Token verification failed:', verifyError);

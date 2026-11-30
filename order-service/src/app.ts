@@ -18,6 +18,7 @@ export class App {
 
   constructor(routes: Routes[]) {
     this.app = express();
+    this.app.set('trust proxy', Number(process.env.TRUST_PROXY) || false);
     this.env = NODE_ENV || 'development';
     this.port = PORT || 5000;
 

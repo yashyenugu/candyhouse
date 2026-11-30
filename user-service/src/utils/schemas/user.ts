@@ -9,6 +9,10 @@ export const loginInputSchema = z.object({
   }),
 });
 
+export const refreshInputSchema = z.object({
+  refreshToken: z.string({ required_error: "Refresh token required" }).min(1),
+});
+
 export const registerInputSchema = z.object({
   email: z
     .string({ required_error: "user must provide their email" })

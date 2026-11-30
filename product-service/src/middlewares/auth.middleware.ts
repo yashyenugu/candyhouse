@@ -21,7 +21,8 @@ export const AuthMiddleware = (allowedRoles: string[]) => async (req: RequestWit
     const Authorization = getAuthorization(req);
 
     if (Authorization) {
-      const { appId } = (await verify(Authorization, SECRET_KEY)) as DataStoredInToken;
+      // Only access tokens are accepted; a refresh token has another audience.
+      const { appId } = (await verify(Authorization, SECRET_KEY, { audience: 'candyhouse:access' })) as unknown as DataStoredInToken;
 
       const foundUser = (await UserModel.findOne({ appId })).toObject();
 

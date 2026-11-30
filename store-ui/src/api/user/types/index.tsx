@@ -8,7 +8,8 @@ export interface User {
 }
 
 export type LoginRegisterResponse = {
-  token: string;
+  accessToken: string;
+  refreshToken: string;
   user: User;
 };
 

@@ -27,7 +27,6 @@ let mongo: MongoMemoryServer;
 
 beforeAll(async () => {
   process.env.JWT_SECRET = "test-secret";
-  process.env.JWT_EXPIRES_IN = "1";
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
   await UserModel.init();
@@ -57,7 +56,8 @@ describe.each([
       expect(res.status).toBe(201);
       expect(res.body.user.role).toBe(expectedRole);
       expect(res.body.user.password).toBeUndefined();
-      expect(res.body.token).toEqual(expect.any(String));
+      expect(res.body.accessToken).toEqual(expect.any(String));
+      expect(res.body.refreshToken).toEqual(expect.any(String));
 
       const stored = await UserModel.findOne({ email: body.email });
       expect(stored?.role).toBe(expectedRole);

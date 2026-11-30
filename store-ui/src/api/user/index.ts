@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Axios from "axios";
+import { storeSession, withAuthRefresh } from "@/utils/auth";
 import { useToast } from "@chakra-ui/react";
 import { USER_RQ } from "@/utils/types/react-query";
 import { useRouter } from "next/router";
@@ -14,10 +15,12 @@ import {
 const userServiceBaseUrl =
   process.env.USER_SERVICE_BASE_URL || "http://localhost:4000";
 
-const axios = Axios.create({
-  baseURL: userServiceBaseUrl,
-  //   withCredentials: true,
-});
+const axios = withAuthRefresh(
+  Axios.create({
+    baseURL: userServiceBaseUrl,
+    //   withCredentials: true,
+  })
+);
 
 export const useLoginMutation = () => {
   const queryClient = useQueryClient();
@@ -41,7 +44,7 @@ export const useLoginMutation = () => {
     },
     onSuccess: (data) => {
       queryClient.setQueryData([USER_RQ.LOGGED_IN_USER_QUERY], data);
-      localStorage.setItem("auth.token", data.token);
+      storeSession(data);
       let redirect;
       if (data.user.role === Role.User) {
         redirect = "/store";
@@ -95,7 +98,7 @@ const useSignupMutation = (
     },
     onSuccess: (data) => {
       queryClient.setQueryData([USER_RQ.LOGGED_IN_USER_QUERY], data);
-      localStorage.setItem("auth.token", data.token);
+      storeSession(data);
       let redirect;
       if (data.user.role === Role.User) {
         redirect = "/store";
