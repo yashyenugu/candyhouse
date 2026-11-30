@@ -10,12 +10,16 @@ const start = async (checks: Record<string, () => boolean> = {}) => {
   app.use(lifecycle.middleware);
   app.use(healthRouter(checks, lifecycle));
   let release: () => void = () => undefined;
+  let arrived: () => void = () => undefined;
+  // Resolves when the slow request is being handled. A fixed pause is not enough on a busy machine.
+  const reached = new Promise<void>(resolve => (arrived = resolve));
   app.get('/slow', (_req, res) => {
     release = () => res.send('done');
+    arrived();
   });
   app.get('/fast', (_req, res) => res.send('ok'));
   const server = await new Promise<http.Server>(resolve => {
-    const s = app.listen(0, () => resolve(s));
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
   });
   lifecycle.track(server);
   const port = (server.address() as AddressInfo).port;
@@ -23,16 +27,15 @@ const start = async (checks: Record<string, () => boolean> = {}) => {
   const get = (path: string) =>
     new Promise<{ status: number; body: string }>((resolve, reject) => {
       http
-        .get({ port, path, agent }, res => {
+        .get({ host: '127.0.0.1', port, path, agent }, res => {
           let body = '';
           res.on('data', chunk => (body += chunk));
           res.on('end', () => resolve({ status: res.statusCode as number, body }));
         })
         .on('error', reject);
     });
-  return { lifecycle, server, get, release: () => release() };
+  return { lifecycle, server, get, reached, release: () => release() };
 };
-const tick = () => new Promise(resolve => setTimeout(resolve, 50));
 
 beforeEach(() => {
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -43,7 +46,7 @@ describe('graceful shutdown', () => {
     const app = await start();
     const closed: string[] = [];
     const slow = app.get('/slow');
-    await tick();
+    await app.reached;
 
     const stopping = app.lifecycle.shutdown(app.server, [
       { name: 'consumer', close: async () => void closed.push('consumer') },
@@ -65,7 +68,7 @@ describe('graceful shutdown', () => {
     const app = await start();
     const mongo = jest.fn().mockResolvedValue(undefined);
     const stuck = app.get('/slow').catch(() => 'cut off');
-    await tick();
+    await app.reached;
 
     expect(await app.lifecycle.shutdown(app.server, [{ name: 'mongo', close: mongo }], 200)).toBe(false);
 
