@@ -15,7 +15,7 @@ import { registry, startMetricsServer } from '@/lib/metrics';
 import { requestContext } from '@/middlewares/request-context.middleware';
 import OutboxModel from '@/models/outbox.model';
 import { relayPendingRows } from '@/workers/outbox-relay';
-import { checkoutReq, clearStockDb, connectStockDb, disconnectStockDb, run, seedStockedCandy } from './helpers/stock-db';
+import { checkoutReq, clearStockDb, connectStockDb, disconnectStockDb, retrievePaid, run, seedStockedCandy } from './helpers/stock-db';
 import { signedWebhook } from './helpers/webhook-api';
 
 jest.mock('@config', () => ({ SECRET_KEY: 'test-secret', ORIGIN: '*', NODE_ENV: 'test' }));
@@ -39,7 +39,7 @@ afterAll(async () => {
 beforeEach(async () => {
   spans.reset();
   mockSend.mockReset().mockResolvedValue([]);
-  stripeMock.retrieve.mockReset().mockResolvedValue({ status: 'succeeded', amount: 200 });
+  stripeMock.retrieve.mockReset().mockImplementation(retrievePaid);
   await clearStockDb();
 });
 

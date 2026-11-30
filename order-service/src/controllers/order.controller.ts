@@ -12,6 +12,7 @@ import {
   paginatedOrderFetchSchema,
 } from '@/utils/schemas/order';
 import { applyStockChange } from '@/services/inventory';
+import { CartLine, assertCatalogPrices, assertPaidFor, cartDigest, cartTotalCents } from '@/services/cart';
 import { assertCanTransition, transitionOrder } from '@/services/order-status';
 import { refundOrder } from '@/services/refunds';
 import { withStripe } from '@/lib/stripe';
@@ -59,19 +60,19 @@ export class OrderController {
         }
       }
 
-      // Calculate total
-      let total = 0;
-      for (const x of items) {
-        total += x.price * x.qty;
-      }
+      // The schema requires every field; without strict mode the inferred type does not say so.
+      const lines = items as CartLine[];
+      assertCatalogPrices(lines, candies);
+
       // Create Stripe PaymentIntent
       const paymentIntent = await withStripe(stripe =>
         stripe.paymentIntents.create({
-          amount: Math.round(total * 100), // Stripe expects amount in cents
+          amount: cartTotalCents(lines), // Stripe expects amount in cents
           currency: 'usd',
           metadata: {
             address,
             userId: req.user._id.toString(),
+            cart: cartDigest(lines),
           },
         }),
       );
@@ -180,13 +181,17 @@ export class OrderController {
       // Transform items: ensure appId is mapped to candy
       const transformedItems = items.map(item => ({
         ...item,
-        candy: item.candy || item.appId, // Use candy if present, otherwise use appId
+        candy: (item.candy || item.appId) as string, // Use candy if present, otherwise use appId
       }));
       // Verify payment status with Stripe. External calls stay outside the transaction.
       const paymentIntent = await withStripe(stripe => stripe.paymentIntents.retrieve(paymentIntentId));
       if (paymentIntent.status !== 'succeeded') {
         res.status(400).json({ error: 'Payment not confirmed' });
         return;
+      }
+      // Also covers replays: nobody else learns what an order contains by knowing its payment id.
+      if (paymentIntent.metadata?.userId !== String(req.user._id)) {
+        throw new HttpException(404, 'Payment not found');
       }
 
       let order;
@@ -200,15 +205,26 @@ export class OrderController {
           return;
         }
 
-        // Which vendor sold each item comes from the catalog, never from the client.
+        // What each item is and who sold it comes from the catalog, never from the client. Its quantity
+        // and price must be the ones paid for.
         const candies = await CandyModel.find({ appId: { $in: transformedItems.map(i => i.candy) } })
           .populate<{ vendor: { appId: string } }>('vendor')
           .session(session);
         const items = transformedItems.map(orderItem => {
           const candy = candies.find(c => c.appId === orderItem.candy);
           if (!candy?.vendor) throw new HttpException(400, 'Candy is no longer available');
-          return { ...orderItem, vendorId: candy.vendor.appId };
+          const { name, description, photo } = candy;
+          return {
+            candy: candy.appId,
+            qty: orderItem.qty,
+            price: orderItem.price,
+            name,
+            description,
+            photo: { url: photo.url },
+            vendorId: candy.vendor.appId,
+          };
         });
+        assertPaidFor(paymentIntent, transformedItems as CartLine[], candies);
 
         // With a session, create() needs an array or the session is ignored.
         const [created] = await OrderModel.create(

@@ -65,10 +65,13 @@ export const useCreateOrderMutation = () => {
         isClosable: true,
       });
     },
-    onError() {
+    onError(error) {
       toast({
         title: "Order Not Placed",
-        description: "We could not start the checkout. Please try again.",
+        // The server says why when it can, such as a price that has changed.
+        description:
+          error?.response?.data?.message ??
+          "We could not start the checkout. Please try again.",
         status: "error",
         duration: 3000,
         isClosable: true,

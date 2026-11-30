@@ -6,7 +6,7 @@ import OrderModel from '@/models/order.model';
 import { SalesRoute } from '@/routes/sales.route';
 import { backfillOrderItemVendor } from '@/scripts/backfill-order-item-vendor';
 import { signInAs } from './helpers/shipment-api';
-import { buyerId, checkoutReq, clearStockDb, connectStockDb, disconnectStockDb, item, run, seedStockedCandy } from './helpers/stock-db';
+import { buyerId, checkoutReq, clearStockDb, connectStockDb, disconnectStockDb, item, retrievePaid, run, seedStockedCandy } from './helpers/stock-db';
 
 jest.mock('@config', () => ({ SECRET_KEY: 'test-secret', ORIGIN: '*', NODE_ENV: 'test' }));
 const mockRetrieve = jest.fn();
@@ -117,7 +117,7 @@ describe('GET /sales/vendor', () => {
 
 describe('vendor on order items', () => {
   it('is taken from the catalog at checkout, whatever the client sends', async () => {
-    mockRetrieve.mockResolvedValue({ status: 'succeeded', amount: 200 });
+    mockRetrieve.mockImplementation(retrievePaid);
     const req = checkoutReq('mint', 1, 'pi_vendor');
     req.body.items = [{ ...item('mint', 1), vendorId: 'vendor-2' }];
 
