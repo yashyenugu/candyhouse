@@ -18,7 +18,7 @@ export async function connectDB(localUri: string) {
     await mongoose.disconnect();
   }
 
-  const db = await mongoose.connect(localUri);
+  const db = await mongoose.connect(localUri, { serverSelectionTimeoutMS: 5000, socketTimeoutMS: 45000 });
   console.log("? MongoDB Database Connected Successfully");
   connection.isConnected = db.connections[0]?.readyState;
 }

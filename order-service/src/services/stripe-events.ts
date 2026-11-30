@@ -1,6 +1,6 @@
 import mongoose, { ClientSession } from 'mongoose';
 import Stripe from 'stripe';
-import { getStripe } from '@/lib/stripe';
+import { withStripe } from '@/lib/stripe';
 import OrderModel from '@/models/order.model';
 import ProcessedStripeEventModel from '@/models/processed-stripe-event.model';
 import { normalizeStatus, transitionOrder } from '@/services/order-status';
@@ -36,7 +36,7 @@ const onPaymentFailed = async (intent: Stripe.PaymentIntent): Promise<Change | u
 
   // Stripe does not deliver events in order. A declined attempt can arrive after a later attempt
   // succeeded, so ask for the payment's current state before cancelling a paid order.
-  const current = await getStripe().paymentIntents.retrieve(intent.id);
+  const current = await withStripe(stripe => stripe.paymentIntents.retrieve(intent.id));
   if (current.status === 'succeeded' || current.status === 'processing') return undefined;
 
   return async session => {

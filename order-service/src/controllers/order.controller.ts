@@ -14,7 +14,7 @@ import {
 import { applyStockChange } from '@/services/inventory';
 import { assertCanTransition, transitionOrder } from '@/services/order-status';
 import { refundOrder } from '@/services/refunds';
-import { getStripe } from '@/lib/stripe';
+import { withStripe } from '@/lib/stripe';
 import { NEWEST_FIRST, pageSize, paginate } from '@/utils/pagination';
 import { Status } from '@/utils/types/order';
 import { Role } from '@/utils/types/user';
@@ -64,15 +64,16 @@ export class OrderController {
         total += x.price * x.qty;
       }
       // Create Stripe PaymentIntent
-      const stripe = getStripe();
-      const paymentIntent = await stripe.paymentIntents.create({
-        amount: Math.round(total * 100), // Stripe expects amount in cents
-        currency: 'usd',
-        metadata: {
-          address,
-          userId: req.user._id.toString(),
-        },
-      });
+      const paymentIntent = await withStripe(stripe =>
+        stripe.paymentIntents.create({
+          amount: Math.round(total * 100), // Stripe expects amount in cents
+          currency: 'usd',
+          metadata: {
+            address,
+            userId: req.user._id.toString(),
+          },
+        }),
+      );
       res.send({ clientSecret: paymentIntent.client_secret });
     } catch (error) {
       next(error);
@@ -181,8 +182,7 @@ export class OrderController {
         candy: item.candy || item.appId, // Use candy if present, otherwise use appId
       }));
       // Verify payment status with Stripe. External calls stay outside the transaction.
-      const stripe = getStripe();
-      const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+      const paymentIntent = await withStripe(stripe => stripe.paymentIntents.retrieve(paymentIntentId));
       if (paymentIntent.status !== 'succeeded') {
         res.status(400).json({ error: 'Payment not confirmed' });
         return;

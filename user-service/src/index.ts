@@ -5,7 +5,10 @@ import helmet from "helmet";
 import { connectDB } from "./lib/mongoose";
 import authRouter from "./routers/user.router"
 import { ValidateEnv } from "./utils/validate/validate-env";
-import { producer } from "./lib/kafka";
+import { isProducerConnected, producer } from "./lib/kafka";
+import mongoose from "mongoose";
+import { Lifecycle } from "./lib/lifecycle";
+import { healthRouter } from "./routers/health.route";
 import { getRedis } from "./lib/redis";
 
 dotenv.config();
@@ -22,6 +25,9 @@ const app = express();
 app.set("trust proxy", Number(process.env.TRUST_PROXY) || false);
 
 
+const lifecycle = new Lifecycle();
+// First, so that nothing else runs for a request refused during shutdown.
+app.use(lifecycle.middleware);
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
@@ -29,18 +35,38 @@ app.use(express.json());
 
 
 (async () => {
+  const redis = getRedis();
+  if (!redis) console.warn("RATE LIMITING IS OFF: set REDIS_HOST or REDIS_USE_SENTINEL=true");
+
+  app.use(
+    healthRouter(
+      {
+        mongo: () => mongoose.connection.readyState === 1,
+        kafka: isProducerConnected,
+        redis: () => !redis || redis.status === "ready",
+      },
+      lifecycle
+    )
+  );
+  app.get('/health', (req, res) => res.status(200).send('OK'));
+  app.use("/users", authRouter);
+
+  // Listen first: the process is alive while it connects, and /readyz says when it can take traffic.
+  const server = app.listen(PORT, () => {
+    console.log(`Listening on port ${PORT}`);
+  });
+  lifecycle.handleSignals(server, [
+    { name: "kafka producer", close: () => producer.disconnect() },
+    { name: "mongo", close: () => mongoose.disconnect() },
+    { name: "redis", close: async () => redis?.disconnect() },
+  ]);
+
   try {
     await connectDB(process.env.MONGO_URI as string);
-    if (!getRedis()) console.warn("RATE LIMITING IS OFF: set REDIS_HOST or REDIS_USE_SENTINEL=true");
-
-    app.get('/health', (req, res) => res.status(200).send('OK'));
-    app.use("/users",authRouter)
-
-    app.listen(PORT, () => {
-      console.log(`Listening on port ${PORT}`);
-    });
+    await producer.connect();
+  } catch (err) {
+    // Exit so the orchestrator restarts the service, rather than staying up and never ready.
+    console.error("startup failed:", err);
+    process.exit(1);
   }
-  catch (err) {
-    console.log(err)
-  }
-})()
+})();

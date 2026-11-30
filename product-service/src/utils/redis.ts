@@ -33,11 +33,15 @@ const options: RedisOptions = useSentinel
     };
 
 // ioredis connects automatically on creation (and reconnects on failover).
-const redisClient = new Redis(options);
+// A command on an unreachable Redis fails quickly, so a cache outage cannot stall requests.
+const redisClient = new Redis({ ...options, connectTimeout: 5000, commandTimeout: 500, maxRetriesPerRequest: 1 });
 
 redisClient.on('error', err => console.error('Redis Client Error:', err));
 redisClient.on('connect', () => console.log('Redis Client Connected'));
 redisClient.on('reconnecting', () => console.log('Redis Client Reconnecting'));
+
+export const isRedisReady = () => redisClient.status === 'ready';
+export const closeRedis = async () => redisClient.disconnect();
 
 export const connectRedis = async () => {
   try {

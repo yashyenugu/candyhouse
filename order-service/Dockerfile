@@ -15,4 +15,5 @@ ENV NODE_ENV production
 EXPOSE 5000
 
 # Cmd script
-CMD ["yarn", "run", "start"]
+# "exec" makes node the main process, so it receives SIGTERM and can shut down cleanly.
+CMD ["sh", "-c", "yarn build && exec node dist/server.js"]
