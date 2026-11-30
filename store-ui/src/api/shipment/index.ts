@@ -12,14 +12,14 @@ const auth = () => ({
   Authorization: `Bearer ${localStorage.getItem("auth.token") || ""}`,
 });
 
-export const useShipmentsQuery = (page: number, status?: ShipmentStatus) =>
+export const useShipmentsQuery = (cursor?: string, status?: ShipmentStatus) =>
   useQuery<PaginatedShipmentResponse>({
-    queryKey: [ORDER_RQ.SHIPMENTS, page, status],
+    queryKey: [ORDER_RQ.SHIPMENTS, cursor, status],
     queryFn: async () =>
       (
         await axios.get("/shipments", {
           headers: auth(),
-          params: { page, limit: 10, status },
+          params: { cursor, limit: 10, status },
         })
       ).data,
   });

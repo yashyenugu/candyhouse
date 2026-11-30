@@ -9,9 +9,9 @@ import {
 } from "@chakra-ui/react";
 
 const AdminDashboard: NextPageWithLayout = () => {
-  const { page, handleNextPage, handlePrevPage } = usePagination({});
+  const { page, cursor, handleNextPage, handlePrevPage } = usePagination();
 
-  const { data: orders, isLoading } = usePaginatedOrderQueryAdmin(page);
+  const { data: orders, isLoading } = usePaginatedOrderQueryAdmin(cursor);
 
   if (isLoading) {
     return <></>;
@@ -30,7 +30,7 @@ const AdminDashboard: NextPageWithLayout = () => {
             {...{ page }}
             data={orders}
             linkUrl="/admin/order"
-            nextPage={handleNextPage}
+            nextPage={() => handleNextPage(orders.nextCursor)}
             previousPage={handlePrevPage}
           />
         )}

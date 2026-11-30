@@ -6,8 +6,9 @@ export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
 
 // A vendor's declaration of stock on its way to the warehouse. Stock moves only when an admin receives it.
 @modelOptions({ schemaOptions: { timestamps: true } })
-@index({ vendorId: 1, createdAt: -1 })
-@index({ status: 1, createdAt: -1 })
+@index({ vendorId: 1, createdAt: -1, _id: -1 })
+@index({ status: 1, createdAt: -1, _id: -1 })
+@index({ createdAt: -1, _id: -1 })
 export class Shipment {
   readonly _id!: string;
 

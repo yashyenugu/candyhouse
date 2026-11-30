@@ -18,9 +18,9 @@ const axios = Axios.create({
   //   withCredentials: true,
 });
 
-export const usePaginatedCandyQuery = (page?: number) => {
+export const usePaginatedCandyQuery = (cursor?: string) => {
   const { data, isLoading } = useQuery<PaginatedCandyResponse>({
-    queryKey: [PRODUCT_RQ.PAGINATED_CANDIES, page],
+    queryKey: [PRODUCT_RQ.PAGINATED_CANDIES, cursor],
     queryFn: async () => {
       // Get the token from localStorage
       const authToken = localStorage.getItem("auth.token");
@@ -31,7 +31,7 @@ export const usePaginatedCandyQuery = (page?: number) => {
         },
         params: {
           limit: 10,
-          page,
+          cursor,
         },
       });
 
@@ -42,9 +42,9 @@ export const usePaginatedCandyQuery = (page?: number) => {
   return { data, isLoading };
 };
 
-export const usePaginatedCandyQueryVendor = (page?: number) => {
+export const usePaginatedCandyQueryVendor = (cursor?: string) => {
   const { data, isLoading } = useQuery<PaginatedCandyResponse>({
-    queryKey: [PRODUCT_RQ.VENDOR, PRODUCT_RQ.PAGINATED_CANDIES, page],
+    queryKey: [PRODUCT_RQ.VENDOR, PRODUCT_RQ.PAGINATED_CANDIES, cursor],
     queryFn: async () => {
       // Get the token from localStorage
       const authToken = localStorage.getItem("auth.token");
@@ -55,7 +55,7 @@ export const usePaginatedCandyQueryVendor = (page?: number) => {
         },
         params: {
           limit: 10,
-          page,
+          cursor,
         },
       });
 
@@ -74,7 +74,7 @@ export const useVendorCatalogQuery = () =>
       const authToken = localStorage.getItem("auth.token");
       const response = await axios.get("/candy/vendor", {
         headers: { Authorization: `Bearer ${authToken || ""}` },
-        params: { limit: 100, page: 1 },
+        params: { limit: 100 },
       });
       return response.data;
     },

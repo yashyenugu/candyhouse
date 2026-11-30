@@ -19,8 +19,8 @@ import Pagination from "@/components/shared/pagination";
 
 const Store: NextPageWithLayout = () => {
   const router = useRouter();
-  const { page, handleNextPage, handlePrevPage } = usePagination({});
-  const { data, isLoading } = usePaginatedCandyQuery(page);
+  const { page, cursor, handleNextPage, handlePrevPage } = usePagination();
+  const { data, isLoading } = usePaginatedCandyQuery(cursor);
 
   const dispatch = useAppDispatch();
 
@@ -32,12 +32,12 @@ const Store: NextPageWithLayout = () => {
           <Center w="full" mb={2}>
             {data && (
               <Pagination
-                handleNextPage={handleNextPage}
+                handleNextPage={() => handleNextPage(data.nextCursor)}
                 handlePrevPage={handlePrevPage}
                 page={page}
                 prevDisabled={page === 1}
-                nextDisabled={!data.hasMore}
-                hasMore={data.hasMore}
+                nextDisabled={!data.nextCursor}
+                hasMore={Boolean(data.nextCursor)}
               />
             )}
           </Center>
@@ -55,7 +55,7 @@ const Store: NextPageWithLayout = () => {
                   </Skeleton>
                 ))}
             {!isLoading &&
-              data?.candies.map((candy) => (
+              data?.items.map((candy) => (
                 <GridItem key={candy._id}>
                   <CandyCard candy={candy} />
                 </GridItem>

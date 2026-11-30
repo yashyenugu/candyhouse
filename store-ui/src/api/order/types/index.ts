@@ -1,4 +1,5 @@
 import { Photo } from "@/api/candy/types";
+import { Page } from "@/utils/types/page";
 
 export type Order = {
   _id: string;
@@ -35,10 +36,7 @@ export type OrderConfirmBody = OrderCreateBody & {
   paymentIntentId: string;
 };
 
-export type PaginatedOrderResponse = {
-  hasMore: boolean;
-  candies: Order[];
-};
+export type PaginatedOrderResponse = Page<Order>;
 
 export type OrderIdBody = {
   id: string;

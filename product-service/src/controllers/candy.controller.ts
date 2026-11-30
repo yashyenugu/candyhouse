@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
+import { Model } from 'mongoose';
 import CandyModel from '@/models/candy.model';
 import { z } from 'zod';
 import { candyByIdSchema, candySchema, candyUpdateSchema, paginatedCandyFetchSchema } from '@/utils/schemas/candy';
@@ -8,27 +9,22 @@ import { v4 as uuidv4 } from 'uuid';
 import { producer } from '@/lib/kafka';
 import { UserModel } from '@/models/user.model';
 import { invalidateCandy, loadCandy } from '@/utils/candy-cache';
+import { NEWEST_FIRST, pageSize, paginate } from '@/utils/pagination';
 
 export class CandyController {
   public all = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { page, limit }: z.infer<typeof paginatedCandyFetchSchema> = req.query;
-      let pageNum;
-      let limitNum = parseInt(limit);
-
+      const { page, limit, cursor }: z.infer<typeof paginatedCandyFetchSchema> = req.query;
       if (!page) {
-        pageNum = 1;
-      } else {
-        pageNum = parseInt(page);
+        res.send(await paginate(CandyModel as unknown as Model<unknown>, {}, { cursor, limit }, 'vendor'));
+        return;
       }
 
-      if (!limit) {
-        limitNum = 6;
-      } else {
-        limitNum = parseInt(limit);
-      }
-
+      // Deprecated: page numbers, kept for one release so older clients keep working.
+      const pageNum = parseInt(page);
+      const limitNum = pageSize(limit);
       const candies = await CandyModel.find()
+        .sort(NEWEST_FIRST)
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum + 1)
         .populate('vendor');
@@ -123,23 +119,17 @@ export class CandyController {
 
   public vendor = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { page, limit }: z.infer<typeof paginatedCandyFetchSchema> = req.query;
-      let pageNum;
-      let limitNum = parseInt(limit);
-
+      const { page, limit, cursor }: z.infer<typeof paginatedCandyFetchSchema> = req.query;
       if (!page) {
-        pageNum = 1;
-      } else {
-        pageNum = parseInt(page);
+        res.send(await paginate(CandyModel as unknown as Model<unknown>, { vendor: req.user._id }, { cursor, limit }));
+        return;
       }
 
-      if (!limit) {
-        limitNum = 6;
-      } else {
-        limitNum = parseInt(limit);
-      }
-
+      // Deprecated: page numbers.
+      const pageNum = parseInt(page);
+      const limitNum = pageSize(limit);
       const candies = await CandyModel.find({ vendor: req.user._id })
+        .sort(NEWEST_FIRST)
         .skip((pageNum - 1) * limitNum)
         .limit(limitNum + 1);
 

@@ -19,8 +19,8 @@ import { useVendorCatalogQuery } from "@/api/candy";
 import { useCreateShipmentMutation, useShipmentsQuery } from "@/api/shipment";
 
 const VendorShipments: NextPageWithLayout = () => {
-  const { page, handleNextPage, handlePrevPage } = usePagination({});
-  const { data } = useShipmentsQuery(page);
+  const { page, cursor, handleNextPage, handlePrevPage } = usePagination();
+  const { data } = useShipmentsQuery(cursor);
   const { data: catalog } = useVendorCatalogQuery();
   const create = useCreateShipmentMutation();
 
@@ -50,7 +50,7 @@ const VendorShipments: NextPageWithLayout = () => {
                       label="Candy"
                       selectProps={{ placeholder: "Select a candy" }}
                     >
-                      {catalog?.candies.map((candy) => (
+                      {catalog?.items.map((candy) => (
                         <option key={candy.appId} value={candy.appId}>
                           {candy.name}
                         </option>
@@ -83,15 +83,15 @@ const VendorShipments: NextPageWithLayout = () => {
             {data && (
               <>
                 <ShipmentTable
-                  shipments={data.shipments}
+                  shipments={data.items}
                   linkUrl="/vendor/shipments"
                 />
                 <Center mt={4}>
                   <Pagination
                     page={page}
-                    handleNextPage={handleNextPage}
+                    handleNextPage={() => handleNextPage(data.nextCursor)}
                     handlePrevPage={handlePrevPage}
-                    hasMore={data.hasMore}
+                    hasMore={Boolean(data.nextCursor)}
                   />
                 </Center>
               </>

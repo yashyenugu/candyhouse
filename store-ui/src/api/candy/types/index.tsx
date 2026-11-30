@@ -1,3 +1,5 @@
+import { Page } from "@/utils/types/page";
+
 export type Candy = {
   _id: string;
   name: string;
@@ -10,10 +12,7 @@ export type Candy = {
   displayStock: number;
 };
 
-export type PaginatedCandyResponse = {
-  hasMore: boolean;
-  candies: Candy[];
-};
+export type PaginatedCandyResponse = Page<Candy>;
 
 export type Photo = {
   url: string;

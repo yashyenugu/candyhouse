@@ -28,6 +28,7 @@ export const orderInputSchema = z.object({
 });
 
 export const paginatedOrderFetchSchema = z.object({
+  cursor: z.string().nullish(),
   page: z
     .string()
     .refine(val => !isNaN(parseInt(val)))

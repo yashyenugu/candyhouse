@@ -1,3 +1,5 @@
+import { Page } from "@/utils/types/page";
+
 export type ShipmentStatus = "pending" | "received" | "rejected";
 
 export type Shipment = {
@@ -13,7 +15,4 @@ export type Shipment = {
   receivedAt?: string;
 };
 
-export type PaginatedShipmentResponse = {
-  hasMore: boolean;
-  shipments: Shipment[];
-};
+export type PaginatedShipmentResponse = Page<Shipment>;

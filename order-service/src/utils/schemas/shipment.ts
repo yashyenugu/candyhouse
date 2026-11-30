@@ -23,7 +23,7 @@ export const shipmentByIdSchema = z.object({
 });
 
 export const shipmentListSchema = z.object({
-  page: z.string().regex(/^\d+$/).nullish(),
+  cursor: z.string().nullish(),
   limit: z.string().regex(/^\d+$/).nullish(),
   status: z.enum(SHIPMENT_STATUSES).nullish(),
 });

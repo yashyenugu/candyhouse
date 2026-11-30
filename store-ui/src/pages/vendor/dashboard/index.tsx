@@ -1,5 +1,6 @@
 import { usePaginatedCandyQueryVendor } from "@/api/candy";
 import Seo from "@/components/shared/seo";
+import Pagination from "@/components/shared/pagination";
 import VendorCandyCard from "@/components/vendor-candy-card";
 import usePagination from "@/hooks/use-pagination/usePagination";
 import VendorLayout from "@/layouts/vendor-layout";
@@ -7,15 +8,16 @@ import { NextPageWithLayout } from "@/pages/_app";
 import { fakeCandy } from "@/utils/fake";
 import {
   Box,
+  Center,
   GridItem,
   SimpleGrid,
   Skeleton,
 } from "@chakra-ui/react";
 
 const VendorDashboard: NextPageWithLayout = () => {
-  const { page } = usePagination({});
+  const { page, cursor, handleNextPage, handlePrevPage } = usePagination();
 
-  const { data, isLoading } = usePaginatedCandyQueryVendor(page);
+  const { data, isLoading } = usePaginatedCandyQueryVendor(cursor);
 
   if (isLoading) {
     return <></>;
@@ -39,12 +41,22 @@ const VendorDashboard: NextPageWithLayout = () => {
                   </Skeleton>
                 ))}
             {!isLoading &&
-              data?.candies.map((candy) => (
+              data?.items.map((candy) => (
                 <GridItem key={candy._id}>
                   <VendorCandyCard candy={candy} />
                 </GridItem>
               ))}
           </SimpleGrid>
+          {data && (
+            <Center my={4}>
+              <Pagination
+                page={page}
+                handleNextPage={() => handleNextPage(data.nextCursor)}
+                handlePrevPage={handlePrevPage}
+                hasMore={Boolean(data.nextCursor)}
+              />
+            </Center>
+          )}
         </Box>
       </Box>
     </>
