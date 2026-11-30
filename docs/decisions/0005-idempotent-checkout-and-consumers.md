@@ -21,6 +21,8 @@ Deduplicate where the effect is stored, and let the database decide:
 - **`inventory.changed` in product-service:** the `eventId` is recorded in the same transaction as the update,
   and a version check drops events older than what is stored.
 - **`user` and `candy` consumers:** upserts keyed by `appId`, so applying one twice changes nothing.
+- **New consumer groups start at the beginning of each topic**, so nothing published before a service first
+  joined is missed.
 
 In product-service and order-service, a message that keeps failing, or can never succeed, goes to `<topic>.dlq`.
 Both read `user`, so the `x-consumer` header on order-service's says which one gave up.

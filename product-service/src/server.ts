@@ -38,10 +38,9 @@ const start = async () => {
 
   await consumer.connect();
   await producer.connect();
-  await consumer.subscribe({ topics: ['user'] });
-  // From the beginning on first subscribe, so stock published before this service was deployed is not
-  // skipped. Replays are harmless: older versions are ignored.
-  await consumer.subscribe({ topics: ['inventory.changed'], fromBeginning: true });
+  // From the beginning when this group is new: an event published before it first joined would otherwise
+  // never arrive. Replays are harmless: users are upserted, and older stock versions are ignored.
+  await consumer.subscribe({ topics: ['user', 'inventory.changed'], fromBeginning: true });
 
   const sendToDlq = async ({ topic, key, value, headers }: DlqMessage) => {
     await producer.send({ topic, messages: [{ key, value, headers }] });
