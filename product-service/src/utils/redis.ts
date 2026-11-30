@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import Redis, { RedisOptions } from 'ioredis';
 
 // Environment-aware Redis configuration.
@@ -95,5 +96,64 @@ export const incrementCacheCounter = async (key: string, ttl?: number): Promise<
   } catch (error) {
     console.error('Error incrementing cache counter:', error);
     return 0;
+  }
+};
+
+// A cache entry can be refilled with old data by a read that started before the data changed. Each
+// key therefore has a generation number: invalidating bumps it, and a refill is stored only if the
+// number is still the one seen before the database was read.
+const generationKey = (key: string) => `${key}:gen`;
+const GENERATION_TTL_SECONDS = 86400;
+
+// Drops a cached value. Throws on failure, so a caller can retry rather than leave stale data behind.
+export const invalidateCache = async (key: string): Promise<void> => {
+  await redisClient.incr(generationKey(key));
+  await redisClient.expire(generationKey(key), GENERATION_TTL_SECONDS);
+  await redisClient.del(key);
+};
+
+export const readGeneration = async (key: string): Promise<string> => {
+  try {
+    return (await redisClient.get(generationKey(key))) ?? '';
+  } catch (error) {
+    console.error('Error reading cache generation:', error);
+    return '';
+  }
+};
+
+const SET_IF_UNCHANGED = `if (redis.call('get', KEYS[2]) or '') == ARGV[1] then return redis.call('setex', KEYS[1], ARGV[2], ARGV[3]) end return nil`;
+
+export const setCacheIfUnchanged = async (key: string, generation: string, value: unknown, ttl: number): Promise<void> => {
+  try {
+    await redisClient.eval(SET_IF_UNCHANGED, 2, key, generationKey(key), generation, ttl, JSON.stringify(value));
+  } catch (error) {
+    console.error('Error setting cache:', error);
+  }
+};
+
+const RELEASE_LOCK = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0`;
+const LOCK_RETRY_MS = 20;
+
+// Runs fn while holding a lock on key, so instances refilling the same cache entry take turns. fn must
+// check the cache first. This only reduces load: if Redis is unavailable, or the lock is still held
+// after ttlMs, fn runs anyway.
+export const withLock = async <T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> => {
+  const token = randomUUID();
+  const deadline = Date.now() + ttlMs;
+  let held = false;
+  try {
+    while (!(held = (await redisClient.set(key, token, 'PX', ttlMs, 'NX')) === 'OK') && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, LOCK_RETRY_MS));
+    }
+  } catch (error) {
+    console.error('Error taking cache lock:', error);
+  }
+
+  try {
+    return await fn();
+  } finally {
+    if (held) {
+      await redisClient.eval(RELEASE_LOCK, 1, key, token).catch(error => console.error('Error releasing cache lock:', error));
+    }
   }
 };

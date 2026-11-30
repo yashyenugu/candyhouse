@@ -5,6 +5,8 @@ import ProcessedEventModel from '@/models/processed-event.model';
 import { handleInventoryMessage, handleUserMessage, isPermanentError } from '@/consumers/message-handlers';
 import { migrateDisplayStock } from '@/scripts/migrate-display-stock';
 
+jest.mock('@/utils/redis', () => ({ invalidateCache: jest.fn().mockResolvedValue(undefined) }));
+
 let replset: MongoMemoryReplSet;
 
 const stockOf = async (appId: string) => (await CandyModel.findOne({ appId }))?.displayStock;
