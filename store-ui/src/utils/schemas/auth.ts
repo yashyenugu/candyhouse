@@ -21,7 +21,6 @@ export const registerInputSchema = z.object({
     .min(6),
 
   name: z.string({ required_error: "user must provide their name" }),
-  role: z.string().optional(),
 });
 
 export const registerFormSchema = registerInputSchema.refine(

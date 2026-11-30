@@ -122,6 +122,8 @@ helm install candyhouse ./helm-chart -f secrets.yaml
 kubectl get pods -w
 ```
 
+**Create the admin account:** public sign-up cannot create admins, so once the services are up, seed one with `yarn seed:admin`: `kubectl exec deployment/user-service -- env ADMIN_EMAIL=<email> ADMIN_PASSWORD=<password> ADMIN_NAME=<name> yarn seed:admin` (safe to re-run).
+
 ### 🌐 Access the Platform
 ```bash
 # Get minikube IP and configure local access
