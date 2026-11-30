@@ -13,7 +13,7 @@ import React from "react";
 import { AiOutlineHome, AiOutlineShoppingCart, AiOutlineUser } from "react-icons/ai";
 import { BiStore } from "react-icons/bi";
 import { FiLogIn, FiUserPlus, FiLogOut } from "react-icons/fi";
-import { LuLayoutDashboard, LuPlus, LuTruck } from "react-icons/lu";
+import { LuBarChart, LuLayoutDashboard, LuPlus, LuTruck } from "react-icons/lu";
 import NavLink from "../nav-link";
 import { useAppSelector } from "@/store/hooks";
 
@@ -106,6 +106,12 @@ const MobileDrawer: React.FC<MobileDrawerProps> = ({ isOpen, onClose }) => {
                         icon={LuTruck}
                         href="/vendor/shipments"
                         label="Shipments"
+                      />
+                      <NavLink
+                        isLoaded={!isLoading}
+                        icon={LuBarChart}
+                        href="/vendor/sales"
+                        label="Sales"
                       />
                     </>
                   )}

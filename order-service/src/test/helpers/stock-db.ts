@@ -49,7 +49,15 @@ export const seedStockedCandy = async (candyId: string, onHand: number, vendorAp
   if (onHand > 0) await StockLedgerModel.create({ candyId, type: 'adjusted', delta: onHand, refType: 'seed', refId: candyId });
 };
 
-export const item = (candy: string, qty: number) => ({ candy, name: candy, price: 2, description: 'd', qty, photo: { url: 'u' } });
+export const item = (candy: string, qty: number) => ({
+  candy,
+  name: candy,
+  price: 2,
+  description: 'd',
+  qty,
+  vendorId: 'vendor-1',
+  photo: { url: 'u' },
+});
 
 export const checkoutReq = (candy: string, qty: number, paymentIntentId = 'pi_1') => ({
   user: buyer,

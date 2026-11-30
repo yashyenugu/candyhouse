@@ -41,6 +41,13 @@ export class OrderItem {
   })
   qty!: number;
 
+  // The appId of the vendor who sold it, recorded at checkout.
+  @prop({
+    type: String,
+    required: [true, 'Order item must have a vendor ID'],
+  })
+  vendorId!: string;
+
   @prop({
     type: Photo,
     required: true,
@@ -53,6 +60,7 @@ export class OrderItem {
 // Match the list queries: newest first, with _id breaking ties, for one customer and for the admin.
 @index({ user: 1, createdAt: -1, _id: -1 })
 @index({ createdAt: -1, _id: -1 })
+@index({ 'items.vendorId': 1, createdAt: -1 })
 @modelOptions({
   schemaOptions: {
     timestamps: true,

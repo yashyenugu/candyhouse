@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
-import { AnyZodObject } from 'zod';
+import { AnyZodObject, ZodTypeAny } from 'zod';
 
 export const ValidateBody = (schema: AnyZodObject) => async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -19,7 +19,7 @@ export const ValidateParams = (schema: AnyZodObject) => async (req: Request, res
   }
 };
 
-export const ValidateQuery = (schema: AnyZodObject) => async (req: Request, res: Response, next: NextFunction) => {
+export const ValidateQuery = (schema: ZodTypeAny) => async (req: Request, res: Response, next: NextFunction) => {
   try {
     await schema.parseAsync(req.query);
     return next();

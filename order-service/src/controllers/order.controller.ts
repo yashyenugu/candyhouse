@@ -200,12 +200,22 @@ export class OrderController {
           return;
         }
 
+        // Which vendor sold each item comes from the catalog, never from the client.
+        const candies = await CandyModel.find({ appId: { $in: transformedItems.map(i => i.candy) } })
+          .populate<{ vendor: { appId: string } }>('vendor')
+          .session(session);
+        const items = transformedItems.map(orderItem => {
+          const candy = candies.find(c => c.appId === orderItem.candy);
+          if (!candy?.vendor) throw new HttpException(400, 'Candy is no longer available');
+          return { ...orderItem, vendorId: candy.vendor.appId };
+        });
+
         // With a session, create() needs an array or the session is ignored.
         const [created] = await OrderModel.create(
           [
             {
               user: req.user._id,
-              items: transformedItems,
+              items,
               price: paymentIntent.amount / 100, // Stripe amount is in cents (dollars now)
               address,
               paymentId: paymentIntentId,

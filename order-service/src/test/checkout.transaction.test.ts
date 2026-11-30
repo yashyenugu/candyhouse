@@ -5,6 +5,7 @@ import { RequestWithUser } from '@/interfaces/auth.interface';
 import OrderModel from '@/models/order.model';
 import OutboxModel from '@/models/outbox.model';
 import StockLedgerModel from '@/models/stock-ledger.model';
+import { UserModel } from '@/models/user.model';
 import CandyModel from '@/models/candy.model';
 import InventoryModel from '@/models/inventory.model';
 import { OrderController } from '@/controllers/order.controller';
@@ -30,6 +31,7 @@ const item = (candy: string, qty: number) => ({
   price: 2,
   description: 'd',
   qty,
+  vendorId: 'vendor-1',
   photo: { url: 'u', publicId: 'p' },
 });
 
@@ -46,7 +48,11 @@ const seedCandy = async (appId: string, onHand: number) => {
     description: 'd',
     price: 2,
     appId,
-    vendor: new mongoose.Types.ObjectId(),
+    vendor: (await UserModel.findOneAndUpdate(
+      { appId: 'vendor-1' },
+      { appId: 'vendor-1', name: 'v', email: 'v@test.dev', role: 'vendor' },
+      { upsert: true, new: true },
+    ))!._id,
     photo: { url: 'u', publicId: 'p' },
   });
   await InventoryModel.create({ candyId: appId, vendorId: 'vendor-1', onHand });
