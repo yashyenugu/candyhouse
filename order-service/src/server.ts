@@ -3,6 +3,7 @@ import { App } from '@/app';
 import { ValidateEnv } from '@utils/validateEnv';
 import { OrderRoute } from './routes/order.route';
 import { ShipmentRoute } from './routes/shipment.route';
+import { SalesRoute } from './routes/sales.route';
 import { WebhookRoute } from './routes/webhook.route';
 import { connectDB } from './lib/mongoose';
 import { MONGO_URI } from './config';
@@ -38,7 +39,7 @@ const start = async () => {
     },
     lifecycle,
   );
-  const app = new App([health, new OrderRoute(), new ShipmentRoute(), new WebhookRoute()], lifecycle);
+  const app = new App([health, new OrderRoute(), new ShipmentRoute(), new SalesRoute(), new WebhookRoute()], lifecycle);
   const server = app.listen();
   lifecycle.handleSignals(server, [
     { name: 'kafka consumer', close: () => consumer.disconnect() },
