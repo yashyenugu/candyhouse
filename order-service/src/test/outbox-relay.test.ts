@@ -1,7 +1,7 @@
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import OutboxModel from '@/models/outbox.model';
-import { relayPendingRows, startOutboxRelay, stopOutboxRelay } from '@/workers/outbox-relay';
+import { drainOutbox, relayPendingRows, startOutboxRelay, stopOutboxRelay } from '@/workers/outbox-relay';
 
 const mockSend = jest.fn();
 jest.mock('@/lib/kafka', () => ({
@@ -178,6 +178,37 @@ describe('relayPendingRows', () => {
     await relayPendingRows(now);
 
     expect((await reload(insertedId)).status).toBe('sent');
+  });
+});
+
+describe('a backlog', () => {
+  it('is cleared in one go, however many batches it takes', async () => {
+    await Promise.all(Array.from({ length: 11 }, () => seedRow()));
+
+    await drainOutbox({ ...now, batchSize: 2 });
+
+    expect(await OutboxModel.countDocuments({ status: 'sent' })).toBe(11);
+    expect(mockSend).toHaveBeenCalledTimes(11);
+  });
+
+  it('ends even when every publish fails', async () => {
+    await Promise.all(Array.from({ length: 5 }, () => seedRow()));
+    mockSend.mockRejectedValue(new Error('kafka down'));
+
+    await drainOutbox({ ...now, batchSize: 2 });
+
+    expect(mockSend).toHaveBeenCalledTimes(5);
+    expect(await OutboxModel.countDocuments({ status: 'pending', attempts: 1 })).toBe(5);
+  });
+
+  it('is not limited to one batch per tick', async () => {
+    await Promise.all(Array.from({ length: 10 }, () => seedRow()));
+
+    // One tick only within the time allowed.
+    startOutboxRelay({ ...now, batchSize: 2, intervalMs: 1000 });
+    await new Promise(resolve => setTimeout(resolve, 1800));
+
+    expect(await OutboxModel.countDocuments({ status: 'sent' })).toBe(10);
   });
 });
 

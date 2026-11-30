@@ -9,7 +9,7 @@ import { INVENTORY_TOPIC } from '@/services/inventory';
 export interface OutboxRelayOptions {
   // How often to look for pending rows.
   intervalMs?: number;
-  // Most rows published in one pass.
+  // Rows taken per batch. A tick keeps taking batches until the backlog is gone.
   batchSize?: number;
   // How long a claimed row is off limits to other passes. Also the delay before a failed row is retried.
   leaseMs?: number;
@@ -80,15 +80,27 @@ let timer: NodeJS.Timeout | undefined;
 let currentPass: Promise<void> | undefined;
 let stopping = false;
 
-// One pass: claim and publish rows one at a time until none are left or the batch is full.
-export const relayPendingRows = async (opts: OutboxRelayOptions = {}): Promise<void> => {
+// One batch: claim and publish rows one at a time until none are left or the batch is full.
+// Resolves with the number of rows it took.
+export const relayPendingRows = async (opts: OutboxRelayOptions = {}): Promise<number> => {
   const { batchSize, leaseMs, minAgeMs } = resolveOptions(opts);
 
-  for (let handled = 0; handled < batchSize && !stopping; handled++) {
-    const row = await claimNext(leaseMs, minAgeMs);
-    if (!row) return;
+  for (let handled = 0; handled < batchSize; handled++) {
+    const row = stopping ? null : await claimNext(leaseMs, minAgeMs);
+    if (!row) return handled;
     await publishRow(row);
   }
+  return batchSize;
+};
+
+// Batch after batch while there is a backlog. Waiting for the next tick between full batches would cap
+// throughput at one batch per interval.
+export const drainOutbox = async (opts: OutboxRelayOptions = {}): Promise<void> => {
+  const options = resolveOptions(opts);
+  let taken: number;
+  do {
+    taken = await relayPendingRows(options);
+  } while (taken === options.batchSize && !stopping);
 };
 
 export const startOutboxRelay = (opts: OutboxRelayOptions = {}): void => {
@@ -99,7 +111,7 @@ export const startOutboxRelay = (opts: OutboxRelayOptions = {}): void => {
   timer = setInterval(() => {
     // A slow pass (Kafka unreachable) must not pile up further passes behind it.
     if (currentPass) return;
-    currentPass = relayPendingRows(options)
+    currentPass = drainOutbox(options)
       .catch(error => {
         logger.error(`[outbox] pass failed err=${error instanceof Error ? error.message : String(error)}`);
       })

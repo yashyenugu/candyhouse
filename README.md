@@ -21,7 +21,7 @@ Measured on one laptop (Apple M5 Pro, 18 cores) running the whole stack, with a 
 | Deep page of 200,000 orders (after 190,000 rows) | under 1 ms with index and cursor (37 ms with index and page number, 161 ms with neither) |
 | Browsing, 200 virtual shoppers | 560 requests/s, p95 155 ms, 0% failed |
 | Checkout, 50 virtual customers | 34 orders/s, confirm p95 50 ms, 0% failed |
-| Stock in the store during that checkout load | lagged by 17 s at p50, 32 s at p95: the outbox relay could not keep up |
+| Stock in the store during that checkout load | 2.4 s behind at p50, 2.8 s at p95 (was 17 s and 32 s before the outbox relay was fixed) |
 
 **Architecture:** [diagram](./screenshots/Architecture.png) · [decision records](./docs/decisions) · conventions and service boundaries in [AGENTS.md](./AGENTS.md)
 
