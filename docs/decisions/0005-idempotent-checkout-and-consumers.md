@@ -32,5 +32,8 @@ In product-service, a message that keeps failing, or can never succeed, goes to 
   an hour, until it is accepted. A refund that can never succeed stays in the logs for someone to act on.
 - Refunding unconfirmed payments depends on webhooks: the Stripe endpoint must send
   `payment_intent.succeeded`, and `STRIPE_WEBHOOK_SECRET` must be set.
+- A refund Stripe accepts and later reports as failed (`refund.failed`) cannot be retried automatically. The
+  order returns to `refund_pending`, an error is logged and `refunds_failed_total` goes up, so someone can pay
+  the customer another way and mark it refunded.
 - Processed event ids accumulate.
 - order-service's consumer has no dead-letter topic: it logs a failed `user` or `candy` message and moves on.

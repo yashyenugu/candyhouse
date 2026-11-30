@@ -110,6 +110,11 @@ export class Order {
   })
   paymentId!: string;
 
+  // When Stripe reported that a refund it had accepted did not reach the customer. The money has to be
+  // returned by hand.
+  @prop({ type: Date })
+  refundFailedAt?: Date;
+
   readonly createdAt!: Date;
 
   readonly updatedAt!: Date;

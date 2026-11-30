@@ -17,6 +17,12 @@ export const webhooksReceived = new Counter({
   registers: [registry],
 });
 
+export const refundsFailed = new Counter({
+  name: 'refunds_failed_total',
+  help: 'Refunds Stripe accepted and then reported as failed',
+  registers: [registry],
+});
+
 export const outboxPending = new Gauge({
   name: 'outbox_pending_gauge',
   help: 'Outbox rows waiting to be published',
