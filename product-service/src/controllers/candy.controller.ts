@@ -6,11 +6,9 @@ import { candyByIdSchema, candySchema, candyUpdateSchema, paginatedCandyFetchSch
 import { RequestWithUser } from '@/interfaces/auth.interface';
 import { HttpException } from '@/exceptions/HttpException';
 import { v4 as uuidv4 } from 'uuid';
-import { producer } from '@/lib/kafka';
+import { publishCandy } from '@/lib/candy-events';
 import { UserModel } from '@/models/user.model';
 import { invalidateCandy, loadCandy } from '@/utils/candy-cache';
-import { currentRequestId } from '@/lib/context';
-import { captureTraceContext } from '@/lib/tracing';
 import { NEWEST_FIRST, pageSize, paginate } from '@/utils/pagination';
 import { candyFilter } from '@/utils/candy-filter';
 
@@ -76,16 +74,17 @@ export class CandyController {
         return next(new HttpException(403, 'Unauthorized'));
       }
 
-      const candy = await CandyModel.findByIdAndUpdate(id, {
-        name,
-        price,
-        description,
-        photo,
-      });
+      const candy = await CandyModel.findByIdAndUpdate(id, { name, price, description, photo }, { new: true }).select('+photo.publicId');
+      if (!candy) {
+        return next(new HttpException(404, 'Candy does not exist'));
+      }
 
-      // Drop the cached copy: `candy` here is the document as it was before this update.
       await invalidateCandy(id).catch(error => console.error('Error invalidating candy cache:', error));
-      res.send(candy);
+      // A failure here fails the request: sending the same edit again announces it.
+      await publishCandy(candy, req.user.appId);
+
+      const { publicId, ...shownPhoto } = candy.toObject().photo;
+      res.send({ ...candy.toObject(), photo: shownPhoto });
     } catch (error) {
       next(error);
     }
@@ -105,21 +104,7 @@ export class CandyController {
         appId: uuidv4(),
       });
 
-      // Stock is not part of the catalog event: order-service owns it.
-      const { displayStock, stockVersion, ...listing } = candy.toObject();
-      const candyObj = { ...listing, vendor: req.user.appId };
-
-      await producer.connect();
-      await producer.send({
-        topic: 'candy',
-        messages: [
-          {
-            key: candy.appId,
-            value: JSON.stringify(candyObj),
-            headers: { ...captureTraceContext(), ...(currentRequestId() ? { 'x-request-id': currentRequestId() as string } : {}) },
-          },
-        ],
-      });
+      await publishCandy(candy, req.user.appId);
 
       res.send(candy);
     } catch (error) {
