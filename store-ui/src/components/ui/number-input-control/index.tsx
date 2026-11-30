@@ -50,7 +50,8 @@ export const NumberInputControl: FC<NumberInputControlProps> = React.forwardRef(
           isDisabled={isSubmitting}
           {...numberInputProps}
         >
-          <NumberInputField name={name} ref={ref} type="number" />
+          {/* No type="number": Chakra restores the cursor position, which number inputs do not allow. */}
+          <NumberInputField name={name} ref={ref} />
           {showStepper && (
             <NumberInputStepper>
               <NumberIncrementStepper />

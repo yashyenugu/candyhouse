@@ -34,7 +34,15 @@ const Navbar: React.FC = () => {
   const cartValue = useAppSelector((state) => state.cart.value);
   return (
     <>
-      <Box as="header" position="sticky" top={0} left={0} zIndex={15}>
+      <Box
+        as="header"
+        position="sticky"
+        top={0}
+        left={0}
+        zIndex={15}
+        // Solid, so the page does not show through it while scrolling.
+        bg="chakra-body-bg"
+      >
         <Flex
           align="center"
           justify="space-between"

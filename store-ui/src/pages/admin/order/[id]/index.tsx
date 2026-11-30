@@ -17,6 +17,7 @@ import Image from "next/image";
 import { ADMIN_ACTIONS, normalizeStatus, Status } from "@/utils/types/orders";
 import { useOrderByIdQuery, useOrderStatusMutation } from "@/api/order";
 import { OrderSteps } from "@/components/order-status";
+import Seo from "@/components/shared/seo";
 
 const Order: NextPageWithLayout = () => {
   const router = useRouter();
@@ -35,6 +36,7 @@ const Order: NextPageWithLayout = () => {
 
   return (
     <>
+      <Seo title="View Order" />
       {order && (
         <>
           <Container
