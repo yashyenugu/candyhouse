@@ -22,6 +22,13 @@ const axios = withAuthRefresh(
   })
 );
 
+// The server's explanation when it refused for too many attempts.
+const rateLimitMessage = (error: unknown): string | undefined =>
+  Axios.isAxiosError<{ message?: string }>(error) &&
+  error.response?.status === 429
+    ? error.response.data?.message
+    : undefined;
+
 export const useLoginMutation = () => {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -55,10 +62,11 @@ export const useLoginMutation = () => {
       }
       router.replace(redirect);
     },
-    onError: () => {
+    onError: (error) => {
       toast({
         title: "Unable to log you in",
-        description: "Please check your credentials",
+        // Too many attempts says nothing about whether the password was right.
+        description: rateLimitMessage(error) ?? "Please check your credentials",
         status: "error",
         duration: 9000,
         isClosable: true,
@@ -109,10 +117,10 @@ const useSignupMutation = (
       }
       router.replace(redirect);
     },
-    onError: () => {
+    onError: (error) => {
       toast({
         title: "Unable to register",
-        description: "Please try again later",
+        description: rateLimitMessage(error) ?? "Please try again later",
         status: "error",
         duration: 9000,
         isClosable: true,
