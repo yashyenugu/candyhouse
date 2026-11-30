@@ -58,7 +58,9 @@ const start = async () => {
   await consumer.connect();
   // Before consuming: a message that cannot be handled is published to its dead-letter topic.
   await producer.connect();
-  await consumer.subscribe({ topics: ['user', 'candy'] });
+  // From the beginning when this group is new: an event published before it first joined would otherwise
+  // never arrive. Replays are harmless, since both handlers upsert.
+  await consumer.subscribe({ topics: ['user', 'candy'], fromBeginning: true });
 
   const sendToDlq = async ({ topic, key, value, headers }: DlqMessage) => {
     await producer.send({ topic, messages: [{ key, value, headers }] });
