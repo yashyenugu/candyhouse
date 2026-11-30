@@ -3,7 +3,7 @@
 > **An e-commerce application built with microservices architecture, event-driven design, and cloud-native deployment patterns.**
 
 [![Architecture](https://img.shields.io/badge/Architecture-Microservices-blue)](#-system-architecture)
-[![Deployment](https://img.shields.io/badge/Deployment-Kubernetes-green)](#-deployment-with-minikube)
+[![Deployment](https://img.shields.io/badge/Deployment-Kubernetes-green)](#-deployment-with-helm)
 [![TypeScript](https://img.shields.io/badge/TypeScript-100%25-blue)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -72,55 +72,47 @@ Then, in `scripts/`. Rate limiting is on, so a script run soon after another may
 
 ![CandyHouse Architecture](./screenshots/Architecture.png)
 
-*Microservices architecture with event-driven communication via Kafka, Redis caching, and Kubernetes orchestration*
+*Microservices communicating over Kafka, with Redis and Kubernetes. The diagram predates the move of stock into order-service.*
 
 ### 🚢 Kubernetes Cluster Overview
 
 ![Kubernetes Orchestration](./screenshots/kubernetes.png)
 
-*Kubernetes deployment with pod orchestration, ingress routing, and auto-scaling configuration*
+*Kubernetes deployment with pods, ingress routing and autoscaling configuration*
 
-### 🎯 Architecture Components
+### 🎯 How the services fit together
 
-**Core Patterns:**
-- **🔄 Event-Driven Architecture**: Asynchronous communication via Apache Kafka
-- **🏛️ Database Per Service**: Data isolation with MongoDB per microservice  
-- **⚡ Redis Sentinel Caching**: Distributed caching with cache-aside pattern
-- **🔐 Stateless Authentication**: JWT-based security across services
-- **📈 Horizontal Auto-Scaling**: Kubernetes HPA configuration (1-5 replicas per service)
-- **🎭 Multi-Tenant Design**: Separate workflows for vendors, customers, and admins
+| Service | Port locally | Owns | Publishes | Consumes |
+|---|---|---|---|---|
+| user-service | 4000 | accounts, sign-in, refresh tokens | `user` | |
+| product-service | 4001 | catalog, image upload, product cache | `candy` | `user`, `inventory.changed` |
+| order-service | 4002 | stock and its ledger, shipments, orders, payments, vendor sales | `inventory.changed` | `user`, `candy` |
+| store-ui | 3000 | the web frontend | | |
 
-**Application Features:**
-- **👥 Customer Flow**: Product browsing → Cart management → Checkout → Order tracking
-- **🏪 Vendor Tools**: Product catalog management → Inventory tracking → Sales analytics  
-- **👨‍💼 Admin Interface**: Order management → User administration → System monitoring
+- **Each service has its own database.** Copies of another service's data are built from its events.
+- **Stock lives in order-service.** Every change is a ledger row, and the event announcing it is written to an outbox in the same transaction. product-service only displays the count.
+- **Delivery is at least once.** Consumers are safe to repeat. product-service and order-service retry a failed message and then move it to `<topic>.dlq`.
+- **A payment ends as an order or a refund.** A refused checkout is refunded, and so is a payment that is never confirmed (this needs the Stripe webhook). See [decision 0005](./docs/decisions/0005-idempotent-checkout-and-consumers.md).
+- **Sign-in** is a 15 minute access token plus a rotating refresh token. product-service and order-service verify access tokens with the shared secret.
 
-**Technical Integration:**
-- **Inventory Management**: Kafka events maintain inventory consistency across services
-- **Payment Processing**: Stripe webhook integration with transaction handling
-- **Image Management**: Cloudinary integration for product images
-- **Health Monitoring**: Health checks, structured logging, and metrics endpoints
+**Who does what**
+- **👥 Customers** search and filter the store, check out, follow their orders and cancel before packing.
+- **🏪 Vendors** list candies, send stock to the warehouse and see what sold.
+- **👨‍💼 Administrators** receive shipments and move orders through packing, shipping and delivery.
 
-### 🛠️ Technology Stack & Architecture Components
+### 🛠️ Technology Stack
 
-| Layer | Technology | Purpose & Implementation |
-|-------|------------|--------------------------|
-| **🎨 Frontend** | Next.js + Chakra UI + React Query | Server-side rendering, responsive design, UI state management |
-| **🌐 API Gateway** | NGINX Ingress Controller | Load balancing, SSL termination, service routing |
-| **⚙️ Microservices** | Node.js + TypeScript + Express | Business logic, RESTful APIs, health checks |
-| **📡 Message Broker** | Apache Kafka + Zookeeper | Event streaming, service decoupling, message delivery |
-| **💾 Caching** | Redis Sentinel (Master + 2 Replicas) | Cache-aside pattern, automatic failover, session storage |
-| **🗄️ Databases** | MongoDB (per service) | Document storage, service data isolation |
-| **🚢 Orchestration** | Kubernetes + Helm Charts | Container orchestration, auto-scaling, deployments |
-| **💳 Payments** | Stripe API + Webhooks | Payment processing, transaction handling |
-| **🖼️ Media** | Cloudinary | Image optimization, CDN delivery |
-
-### 📊 Event-Driven Communication Flow
-
-**Event-Driven Data Flow (via Apache Kafka):**
-- **👤 User Lifecycle Events**: Registration, profile updates → synced to Product & Order services
-- **🍬 Product Catalog Events**: Create/update products → synced to Order service for validation  
-- **📦 Inventory Management Events**: Stock updates, reservations → real-time inventory consistency
+| Layer | Technology | Used for |
+|-------|------------|----------|
+| **🎨 Frontend** | Next.js, Chakra UI, React Query | The store, vendor and admin pages |
+| **🌐 Ingress** | NGINX Ingress Controller | Routing in Kubernetes |
+| **⚙️ Services** | Node.js, TypeScript, Express | REST APIs, health and readiness checks |
+| **📡 Messaging** | Apache Kafka (KRaft locally, Zookeeper in the Helm chart) | Events between services |
+| **💾 Redis** | Sentinel in Kubernetes, single instance locally | Product cache and rate limiting |
+| **🗄️ Database** | MongoDB, one database per service | order-service needs a replica set for transactions |
+| **💳 Payments** | Stripe | PaymentIntents, webhooks, refunds |
+| **🖼️ Media** | Cloudinary | Product images |
+| **🔍 Observability** | Pino, Prometheus metrics, OpenTelemetry | JSON logs, a checkout SLO, tracing |
 
 ## 🎨 Application Screenshots
 
@@ -144,250 +136,146 @@ Then, in `scripts/`. Rate limiting is on, so a script run soon after another may
 |:---:|:---:|
 | ![Vendor Dashboard](./screenshots/Vendor%20dashboard.png) | ![Product Creation](./screenshots/Candy%20creation.png) |
 
-## 🚀 Deployment with Minikube
+## 🔧 Local Development
 
-**Run the microservices architecture locally with Kubernetes**
+### 🚀 Everything in containers
 
-### 🔧 Prerequisites & Setup
 ```bash
-# Install required tools (macOS)
+docker compose -f development/docker-compose.full.yml up -d --build
+```
+
+The store is at http://localhost:3000. If ports 3000 or 6379 are taken, set `UI_PORT` and `REDIS_PORT`. Without Stripe and Cloudinary values everything works except checkout and image upload; the header of [docker-compose.full.yml](./development/docker-compose.full.yml) explains how to pass them. To try checkout with no Stripe account, add `-f development/docker-compose.smoke.yml` (a stand-in used by the tests; the card form in the browser still needs real test keys).
+
+**Create the admin account.** Public sign-up cannot create administrators:
+
+```bash
+docker compose -f development/docker-compose.full.yml exec -e ADMIN_EMAIL=admin@example.com -e ADMIN_PASSWORD=choose-a-password -e ADMIN_NAME=Admin user-service yarn seed:admin
+```
+
+### 🛠️ Services on your machine
+
+Infrastructure in Docker:
+
+```bash
+docker compose -f development/docker-compose.dev.yml up -d
+```
+
+Then, in each of `user-service`, `product-service`, `order-service` and `store-ui` (Node 20):
+
+```bash
+yarn install && yarn dev
+```
+
+Each service reads its own env file, none of which is committed:
+
+| File | Needs |
+|---|---|
+| `user-service/.env` | `NODE_ENV=development`, `PORT=4000`, `MONGO_URI`, `JWT_SECRET`, `KAFKA_URL=localhost:9092` |
+| `product-service/.env.development.local` | `PORT=4001`, `SECRET_KEY`, `MONGO_URI`, `KAFKA_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER_NAME` |
+| `order-service/.env.development.local` | `PORT=4002`, `SECRET_KEY`, `MONGO_URI` (ending `?replicaSet=rs0`), `KAFKA_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
+| `store-ui/.env.local` | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` |
+
+Give product-service and order-service `ORIGIN=http://localhost:3000` and `CREDENTIALS=true` so the browser may call them. `SECRET_KEY` must equal user-service's `JWT_SECRET`. Use Stripe **test** keys (`sk_test_`, `pk_test_`). Rate limiting in user-service and order-service is on only when `REDIS_HOST` is set (the dev Redis password is in the compose file).
+
+To receive Stripe webhooks locally:
+
+```bash
+stripe listen --forward-to localhost:4002/webhooks/stripe
+```
+
+A deployed webhook endpoint needs these events: `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded` and `refund.failed`.
+
+### 🧪 Tests and checks
+
+In each service you change:
+
+```bash
+yarn tsc --noEmit
+```
+
+```bash
+yarn lint
+```
+
+```bash
+yarn test
+```
+
+user-service has no lint script, and store-ui has no tests. CI runs these for changed services, builds the images, and runs the full-stack smoke test.
+
+### 📈 Metrics, dashboards and traces
+
+Each service serves Prometheus metrics on its own port (9464 in containers). For Prometheus, Grafana and Jaeger on top of the stack:
+
+```bash
+OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 docker compose -f development/docker-compose.full.yml -f development/docker-compose.observability.yml up -d --build
+```
+
+Grafana is at http://localhost:3002, Prometheus at http://localhost:9090 and Jaeger at http://localhost:16686.
+
+## 🚀 Deployment with Helm
+
+The chart in [helm-chart](./helm-chart) deploys the services, Kafka, Redis, ingress and an ELK stack. It does **not** deploy MongoDB or create Secrets, and it has not been deployed since the changes described in the decision records.
+
+```bash
 brew install minikube kubectl helm
+```
 
-# Install required tools (Windows)
-choco install minikube kubernetes-cli kubernetes-helm
-
-# Start minikube cluster with adequate resources
+```bash
 minikube start --memory=8192 --cpus=4 --disk-size=20g
-
-# Enable required addons
-minikube addons enable ingress
-minikube addons enable metrics-server
 ```
 
-### 🚀 One-Command Deployment
 ```bash
-# Clone and deploy
-git clone https://github.com/yashyenugu/candyhouse.git
-cd candyhouse
-
-# Configure secrets (MongoDB URIs, API keys, JWT secrets)
-cp secrets.example.yaml secrets.yaml
-# Edit secrets.yaml with your configuration
-
-# Deploy entire platform with Helm
-helm install candyhouse ./helm-chart -f secrets.yaml
-
-# Monitor deployment
-kubectl get pods -w
+minikube addons enable ingress && minikube addons enable metrics-server
 ```
 
-**Create the admin account:** public sign-up cannot create admins, so once the services are up, seed one with `yarn seed:admin`: `kubectl exec deployment/user-service -- env ADMIN_EMAIL=<email> ADMIN_PASSWORD=<password> ADMIN_NAME=<name> yarn seed:admin` (safe to re-run).
+Create the secrets the chart reads. Replace every value; order-service's MongoDB must be a replica set:
 
-### 🌐 Access the Platform
 ```bash
-# Get minikube IP and configure local access
-minikube ip
+kubectl create secret generic jwt-secret --from-literal=secret=CHANGE_ME
+kubectl create secret generic kafka-secret --from-literal=url=candyhouse-kafka:9092
+kubectl create secret generic user-service-secrets --from-literal=mongo-uri=CHANGE_ME
+kubectl create secret generic product-service-secrets --from-literal=mongo-uri=CHANGE_ME
+kubectl create secret generic order-service-secrets --from-literal=mongo-uri=CHANGE_ME --from-literal=stripe-secret-key=CHANGE_ME --from-literal=stripe-webhook-secret=CHANGE_ME
+kubectl create secret generic cloudinary-secrets --from-literal=cloud-name=CHANGE_ME --from-literal=api-key=CHANGE_ME --from-literal=api-secret=CHANGE_ME --from-literal=folder-name=candyhouse
+```
+
+Set the Redis password in your own values file (`redis.auth.password`), then:
+
+```bash
+helm install candyhouse ./helm-chart -f my-values.yaml
+```
+
+Autoscaling is configured per service and off by default (`autoscaling.enabled`). `monitoring.enabled` adds ServiceMonitors, alert rules and the dashboard for `kube-prometheus-stack`.
+
+Seed the administrator:
+
+```bash
+kubectl exec deployment/user-service -- env ADMIN_EMAIL=CHANGE_ME ADMIN_PASSWORD=CHANGE_ME ADMIN_NAME=Admin yarn seed:admin
+```
+
+To reach the store, add the cluster address to your hosts file and open http://candyhouse.com:
+
+```bash
 echo "$(minikube ip) candyhouse.com" | sudo tee -a /etc/hosts
-
-# Access the application
-open http://candyhouse.com
 ```
 
-### 🔍 Monitor the System
-```bash
-# View Kafka events
-kubectl port-forward svc/candyhouse-kafka-ui 8080:8080
-open http://localhost:8080
+### 📋 Logs in Kubernetes
 
-# View service logs
-kubectl logs -f deployment/candyhouse-store-ui
-kubectl logs -f deployment/candyhouse-order-service
-kubectl logs -f deployment/candyhouse-product-service
-
-# Check auto-scaling status
-kubectl get hpa
-
-# Monitor Redis cluster
-kubectl get pods -l app=redis
-```
-
-## 🔧 Technical Implementation Details
-
-### 🎯 Architecture Patterns
-
-**🔄 Event-Driven Communication:**
-- Apache Kafka handles asynchronous message passing between microservices
-- Services publish events for user registration, product updates, and inventory changes
-- Event consumers maintain eventual consistency across service boundaries
-
-**⚡ Distributed Caching:**
-- Redis Sentinel configuration with master-slave replication
-- Two sentinel nodes provide automatic failover capabilities
-- Cache-aside pattern implemented for product catalog queries
-- TTL-based expiration for session data and temporary storage
-
-**📊 Data Management:**
-- Each microservice maintains its own MongoDB database
-- Service-specific data models prevent cross-service dependencies
-- Database connections pooled and configured per service requirements
-
-**📋 Centralized Logging:**
-- ELK Stack (Elasticsearch, Logstash, Kibana) integration for log aggregation
-- Structured JSON logging with Winston across all services
-- Filebeat agents collect and ship logs to Logstash for processing
-- Real-time log analysis and filtering through Kibana interface
+Services write one JSON object per line. The chart's Filebeat and Logstash ship them to Elasticsearch for Kibana.
 
 | **🔍 Centralized Logging with ELK Stack** |
 |:---:|
 | ![Kibana Logs](./screenshots/kibana.png) |
 
-### 🛠️ Infrastructure Configuration
+## 📡 API
 
-**🚢 Container Orchestration:**
-- Kubernetes deployment manifests define service specifications
-- Helm charts provide templated configuration management
-- Horizontal Pod Autoscaler configured for CPU and memory thresholds
-- Resource requests and limits defined for each service container
-- ConfigMaps and Secrets manage environment-specific configuration
-
-## 🔧 Local Development
-
-**Two development options: Lightweight Docker setup or Full Kubernetes simulation**
-
-### 🚀 Option 1: Lightweight Development (Recommended)
-
-**Fast development setup with minimal resource usage (1-2GB RAM)**
-
-#### 📦 Start Infrastructure Services
-```bash
-# Start MongoDB, Redis, Kafka, and admin UIs
-docker-compose -f development/docker-compose.dev.yml up -d
-
-# Verify services are running
-docker-compose -f development/docker-compose.dev.yml ps
-```
-
-#### 🛠️ Run Microservices Natively
-```bash
-# Terminal 1: User Service
-cd user-service && npm install && npm run dev      # Port 7000
-
-# Terminal 2: Product Service  
-cd product-service && npm install && npm run dev   # Port 4000
-
-# Terminal 3: Order Service
-cd order-service && npm install && npm run dev     # Port 5000
-
-# Terminal 4: Frontend
-cd store-ui && npm install && npm run dev          # Port 3000
-```
-
-#### 🌐 Access Application
-- **🍭 CandyHouse App**: http://localhost:3000
-
-#### ⚙️ Environment Configuration
-Create env files in each service directory:
-
-**store-ui/.env**
-```bash
-# Global Environment Settings
-NODE_ENV=development
-PORT=3000
-
-# Backend Microservices Base URLs (for local development)
-USER_SERVICE_BASE_URL=http://localhost:7000
-PRODUCT_SERVICE_BASE_URL=http://localhost:4000
-ORDER_SERVICE_BASE_URL=http://localhost:5000
-
-# Cloudinary Configuration (for image uploads)
-CLOUDINARY_CLOUD_NAME=your-cloudinary-cloud-name
-CLOUDINARY_API_KEY=your-cloudinary-api-key
-CLOUDINARY_API_SECRET=your-cloudinary-api-secret
-CLOUDINARY_FOLDER_NAME=candyhouse
-
-# Stripe Configuration (for payments)
-NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key_here
-```
-
-**user-service/.env.development.local**
-```bash
-NODE_ENV=development
-PORT=7000
-MONGO_URI=mongodb://localhost:27017/candyhouse-users
-JWT_SECRET=dev-jwt-secret-not-for-production-min-32-chars
-JWT_EXPIRES_IN=24
-KAFKA_URL=localhost:9092
-```
-
-**product-service/.env.development.local**
-```bash
-NODE_ENV=development
-MONGO_URI=mongodb://localhost:27017/candyhouse-products
-KAFKA_URL=localhost:9092
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_PASSWORD=dev-redis-password
-REDIS_USE_SENTINEL=false
-CLOUDINARY_CLOUD_NAME=your-cloudinary-cloud-name
-CLOUDINARY_API_KEY=your-cloudinary-api-key
-CLOUDINARY_API_SECRET=your-cloudinary-api-secret
-```
-
-**order-service/.env.development.local**
-```bash
-NODE_ENV=development
-MONGO_URI=mongodb://localhost:27017/candyhouse-orders
-KAFKA_URL=localhost:9092
-STRIPE_SECRET_KEY=sk_test_your_stripe_secret_key_here
-```
-
-#### 🔧 External Services Setup
-Before running the application, you'll need to set up these external services:
-
-**🎨 Cloudinary (Image Management)**:
-1. Create account at [https://cloudinary.com](https://cloudinary.com)
-2. Get credentials from [https://cloudinary.com/console](https://cloudinary.com/console)
-3. Update `CLOUDINARY_*` variables in your `.env.development.local` files
-
-**💳 Stripe (Payment Processing)**:
-1. Create account at [https://stripe.com](https://stripe.com)
-2. Get API keys from [https://dashboard.stripe.com/apikeys](https://dashboard.stripe.com/apikeys)
-3. Use **Publishable Key** (`pk_test_...`) for `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
-4. Use **Secret Key** (`sk_test_...`) for `STRIPE_SECRET_KEY`
-
-#### 🛑 Stop Development Environment
-```bash
-# Stop all infrastructure services
-docker-compose -f development/docker-compose.dev.yml down
-
-# Remove volumes (optional - clears all data)
-docker-compose -f development/docker-compose.dev.yml down -v
-```
-
-### 🚢 Option 2: Full Kubernetes Simulation
-
-**Full Kubernetes deployment with auto-scaling (6-8GB RAM)**
-
-Follow the [Deployment with Minikube](#-deployment-with-minikube) section above for the complete Kubernetes setup with Helm charts.
-
-### 🧪 Testing & Quality
-```bash
-# Run tests across all services
-npm run test                 # Unit tests
-npm run test:integration     # Integration tests
-npm run test:e2e            # End-to-end tests
-
-# Code quality checks
-npm run lint                # ESLint
-npm run format             # Prettier
-npm run type-check         # TypeScript
-```
-
-### 📡 API Documentation
-- **User Service**: `http://localhost:7000/docs` - Authentication & user management
-- **Product Service**: `http://localhost:4000/docs` - Product catalog & inventory
-- **Order Service**: `http://localhost:5000/docs` - Order processing & payments
-
+| Service | Routes |
+|---|---|
+| user-service | `POST /users/register`, `/users/register-vendor`, `/users/login`, `/users/refresh`, `/users/logout` · `GET /users/verify` |
+| product-service | `GET /candy`, `/candy/:id` · vendor: `GET /candy/vendor`, `POST /candy`, `PATCH /candy/:id`, `GET /image` |
+| order-service | customer: `POST /order`, `POST /order/confirm`, `GET /order/user`, `PATCH /order/:id/cancel` · customer or admin: `GET /order/:id`, `PATCH /order/:id/status` · admin: `GET /order`, `PATCH /order/:id` · `POST /webhooks/stripe` |
+| order-service | vendor: `POST /shipments`, `GET /sales/vendor` · vendor or admin: `GET /shipments`, `/shipments/:id` · admin: `POST /shipments/:id/receive`, `/shipments/:id/reject` |
 
 ---
 
