@@ -88,6 +88,9 @@ batch until the backlog is gone.
 The remaining delay is mostly deliberate: the relay leaves rows younger than 2 s alone, which also accounts for
 the events still waiting at the end. The latency tables above are from the "before" run.
 
+The checkout figures were measured before each order also began recording what became of its payment (one more
+write in the same transaction). They have not been measured again.
+
 ## Running the load tests
 
 Start the stack with rate limiting off (every virtual user comes from one address) and stock a catalog:
