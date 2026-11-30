@@ -39,7 +39,7 @@ const Login: NextPageWithLayout = () => {
               </Heading>
               <HStack justify="center">
                 <Text color="fg.muted">Do not have an account?</Text>
-                <Link href="/signup">
+                <Link href="/register">
                   <Button variant="text" size="sm">
                     Sign up
                   </Button>

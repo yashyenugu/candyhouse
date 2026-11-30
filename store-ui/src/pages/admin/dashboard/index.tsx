@@ -1,5 +1,6 @@
 import { usePaginatedOrderQueryAdmin } from "@/api/order";
 import OrderDataTable from "@/components/order-data-table";
+import Seo from "@/components/shared/seo";
 import usePagination from "@/hooks/use-pagination/usePagination";
 import AdminLayout from "@/layouts/admin-layout";
 import { NextPageWithLayout } from "@/pages/_app";
@@ -19,6 +20,7 @@ const AdminDashboard: NextPageWithLayout = () => {
 
   return (
     <>
+      <Seo title="Orders" />
       <Container
         maxW="3xl"
         py={{ base: "12", md: "24" }}

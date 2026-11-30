@@ -36,7 +36,7 @@ const Pagination: React.FC<PaginationProps> = ({
               handlePrevPage();
             }
           }}
-          aria-label="Next Page"
+          aria-label="Previous page"
           mr={2}
         >
           Prev Page
