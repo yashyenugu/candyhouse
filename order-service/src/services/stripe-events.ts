@@ -1,6 +1,7 @@
 import mongoose, { ClientSession } from 'mongoose';
 import Stripe from 'stripe';
 import { withStripe } from '@/lib/stripe';
+import AwaitingOrderModel from '@/models/awaiting-order.model';
 import OrderModel from '@/models/order.model';
 import PaymentOutcomeModel from '@/models/payment-outcome.model';
 import ProcessedStripeEventModel from '@/models/processed-stripe-event.model';
@@ -55,6 +56,29 @@ const onPaymentFailed = async (intent: Stripe.PaymentIntent): Promise<Change | u
   };
 };
 
+const DEFAULT_CONFIRM_MINUTES = 30;
+
+// How long a paid customer has to confirm before the money goes back.
+const confirmWindowMs = (): number => {
+  const minutes = Number(process.env.UNCONFIRMED_PAYMENT_REFUND_MINUTES);
+  return (minutes > 0 ? minutes : DEFAULT_CONFIRM_MINUTES) * 60 * 1000;
+};
+
+// The money arrived. The order is placed by the confirm request; if that never happens, a worker refunds.
+const onPaymentSucceeded = async (intent: Stripe.PaymentIntent): Promise<Change | undefined> => {
+  const { userId, cart } = intent.metadata ?? {};
+  // Only payments started by this service are ever refunded: the Stripe account may take others.
+  if (!userId || !cart) return undefined;
+
+  return async session => {
+    await AwaitingOrderModel.updateOne(
+      { _id: intent.id },
+      { $setOnInsert: { userId, refundAt: new Date(Date.now() + confirmWindowMs()) } },
+      { upsert: true, session },
+    );
+  };
+};
+
 // Applies a verified event at most once. Recording the event id and making the change commit
 // together, so a failure leaves nothing behind and Stripe's retry gets a clean run.
 export const handleStripeEvent = async (event: Stripe.Event): Promise<'processed' | 'duplicate' | 'ignored'> => {
@@ -62,6 +86,7 @@ export const handleStripeEvent = async (event: Stripe.Event): Promise<'processed
 
   let change: Change | undefined;
   if (event.type === 'charge.refunded') change = await onRefunded(event.data.object);
+  else if (event.type === 'payment_intent.succeeded') change = await onPaymentSucceeded(event.data.object);
   else if (event.type === 'payment_intent.payment_failed') change = await onPaymentFailed(event.data.object);
   if (!change) return 'ignored';
 

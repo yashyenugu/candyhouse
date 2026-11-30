@@ -1,6 +1,7 @@
 import { HttpException } from '@/exceptions/HttpException';
 import { PaymentRefused } from '@/exceptions/PaymentRefused';
 import { withStripe } from '@/lib/stripe';
+import AwaitingOrderModel from '@/models/awaiting-order.model';
 import OrderModel from '@/models/order.model';
 import PaymentOutcomeModel from '@/models/payment-outcome.model';
 import { logger } from '@utils/logger';
@@ -38,10 +39,11 @@ export const retryDueRefunds = async (now = new Date(), limit = 20): Promise<num
   return due.length;
 };
 
-// A payment that is being refunded must never produce an order, and the other way round.
-const claimRefund = async (paymentId: string, userId: string, refusal: HttpException): Promise<void> => {
+// A payment that is being refunded must never produce an order, and the other way round. Resolves true if
+// this call claimed the payment for a refund.
+const claimRefund = async (paymentId: string, userId: string, refusal: HttpException): Promise<boolean> => {
   // Orders placed before outcomes were recorded have no claim to collide with.
-  if (await OrderModel.exists({ paymentId })) return;
+  if (await OrderModel.exists({ paymentId })) return false;
   try {
     await PaymentOutcomeModel.create({
       _id: paymentId,
@@ -52,9 +54,29 @@ const claimRefund = async (paymentId: string, userId: string, refusal: HttpExcep
       // The request sends the refund itself. This is for when it dies before doing so.
       retryAt: new Date(Date.now() + FIRST_RETRY_MS),
     });
+    return true;
   } catch (error) {
     if (!isDuplicateKey(error)) throw error;
+    return false;
   }
+};
+
+// Refunds the payments whose time to confirm is up and that produced no order: the customer paid and the
+// confirm never arrived, or never got through. Resolves with how many payments it looked at.
+export const refundUnconfirmedPayments = async (now = new Date(), limit = 20): Promise<number> => {
+  const due = await AwaitingOrderModel.find({ refundAt: { $lte: now } })
+    .sort({ refundAt: 1 })
+    .limit(limit);
+  for (const { _id, userId } of due) {
+    const claimed = await claimRefund(_id, userId, new HttpException(409, 'No order was confirmed for this payment in time'));
+    // The claim is durable and due for retry, so the row has done its job even if sending fails now.
+    await AwaitingOrderModel.deleteOne({ _id });
+    if (claimed) {
+      logger.warn(`payment ${_id} was never confirmed; refunding it`);
+      await sendRefund(_id, now);
+    }
+  }
+  return due.length;
 };
 
 // For a paid checkout whose transaction placed no order. An HttpException from it means the order is
