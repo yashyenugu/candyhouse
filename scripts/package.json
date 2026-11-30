@@ -4,6 +4,11 @@
   "license": "MIT",
   "scripts": {
     "smoke": "ts-node smoke-test.ts",
+    "verify-ledger": "ts-node verify-ledger.ts",
+    "demo:kill": "ts-node demo/kill-order-service.ts",
+    "demo:retry": "ts-node demo/confirm-twice.ts",
+    "bench:cache": "ts-node bench/cache.ts",
+    "seed:load": "ts-node load/seed.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

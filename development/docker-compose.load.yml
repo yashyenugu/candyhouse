@@ -1,0 +1,12 @@
+# For load tests only, on top of the full and smoke files: turns rate limiting off, since every virtual
+# user comes from one address.
+#
+#   docker compose -f development/docker-compose.full.yml -f development/docker-compose.smoke.yml \
+#     -f development/docker-compose.load.yml up -d --build
+services:
+  user-service:
+    environment:
+      REDIS_HOST: ""
+  order-service:
+    environment:
+      REDIS_HOST: ""
