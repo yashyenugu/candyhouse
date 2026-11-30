@@ -12,6 +12,7 @@ import {
 } from "@chakra-ui/react";
 import Pagination from "../shared/pagination";
 import Link from "next/link";
+import { OrderStatusBadge } from "../order-status";
 
 interface OrderDataTableProps {
   data: any;
@@ -51,7 +52,9 @@ const OrderDataTable: React.FC<OrderDataTableProps> = ({
                   {format(new Date(order.createdAt as Date), "MM/dd/yyyy")}
                 </Td>
                 <Td>${order.price}</Td>
-                <Td>{order.status}</Td>
+                <Td>
+                  <OrderStatusBadge status={order.status as string} />
+                </Td>
                 <Td>
                   <Link href={`${linkUrl}/${order._id as string}`}>
                     <Button colorScheme="pink">View</Button>

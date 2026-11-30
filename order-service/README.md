@@ -225,14 +225,13 @@ Authorization: Bearer <jwt_token>
 #### `PATCH /order/{id}`
 
 - **Summary:** Update order (Admin only)
-- **Description:** Updates order details. Only admins can modify orders. Supports partial updates of items, address, and status.
+- **Description:** Updates order details. Only admins can modify orders. Only the address can be changed here.
 - **Authentication:** Admin JWT required
 - **Parameters:**
   - `id` (path): MongoDB ObjectId of the order
 - **Request Body:**
   ```json
   {
-    "status": "delivered",
     "address": "Updated: 789 Pine St, Village, State 11111"
   }
   ```
@@ -282,6 +281,26 @@ Authorization: Bearer <jwt_token>
   - `401`: Unauthorized - Invalid or missing JWT token
   - `403`: Forbidden - User cannot cancel this order
   - `404`: Order not found
+
+### /order/{id}/status
+
+#### `PATCH /order/{id}/status`
+
+- **Summary:** Move an order to another status
+- **Body:** `{ "to": "packed" }`
+- **Authentication:** User or Admin JWT
+
+| From | To | Who |
+|---|---|---|
+| `placed` | `packed` | admin |
+| `placed` | `cancelled` (restocks) | customer (own order) or admin |
+| `packed` | `shipped` | admin |
+| `packed` | `cancelled` (restocks) | admin |
+| `shipped` | `delivered` | admin |
+| `cancelled` | `refund_pending` | admin |
+| `refund_pending` | `refunded` | admin |
+
+Illegal moves answer `400`; a legal move your role may not make answers `403`. `pending` is the old name for `placed`.
 
 ### /webhooks/stripe
 

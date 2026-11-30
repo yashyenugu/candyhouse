@@ -173,7 +173,7 @@ describe('cancel', () => {
   it('cancels and records a positive restock delta', async () => {
     await seedCandy('c1', 0);
     const order = await OrderModel.create({ user: userId, items: [item('c1', 2)], address: 'a', price: 4, paymentId: 'pi_c' });
-    const { next } = await run(controller.cancel, { user: { _id: userId }, params: { id: order._id.toString() } });
+    const { next } = await run(controller.cancel, { user: { _id: userId, role: 'user' }, params: { id: order._id.toString() } });
 
     expect(next).not.toHaveBeenCalled();
     expect((await OrderModel.findById(order._id))?.status).toBe(Status.Cancelled);
@@ -194,7 +194,7 @@ describe('cancel', () => {
       paymentId: 'pi_c',
       status: Status.Cancelled,
     });
-    const { next } = await run(controller.cancel, { user: { _id: userId }, params: { id: order._id.toString() } });
+    const { next } = await run(controller.cancel, { user: { _id: userId, role: 'user' }, params: { id: order._id.toString() } });
 
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 400 }));
     expect(await OutboxModel.countDocuments()).toBe(0);

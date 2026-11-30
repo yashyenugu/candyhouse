@@ -70,7 +70,7 @@ export class Order {
 
   @prop({
     enum: Status,
-    default: Status.Pending,
+    default: Status.Placed,
     type: String,
   })
   status!: string;

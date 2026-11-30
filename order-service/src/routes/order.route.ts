@@ -2,7 +2,14 @@ import { Router } from 'express';
 import { Routes } from '@interfaces/routes.interface';
 import { OrderController } from '@/controllers/order.controller';
 import { ValidateBody, ValidateParams, ValidateQuery } from '@/middlewares/validation.middleware';
-import { orderByIdSchema, orderInputSchema, orderUpdateSchema, orderConfirmSchema, paginatedOrderFetchSchema } from '@/utils/schemas/order';
+import {
+  orderByIdSchema,
+  orderInputSchema,
+  orderUpdateSchema,
+  orderStatusSchema,
+  orderConfirmSchema,
+  paginatedOrderFetchSchema,
+} from '@/utils/schemas/order';
 import { AuthMiddleware } from '@/middlewares/auth.middleware';
 import { Role } from '@/utils/types/user';
 
@@ -22,6 +29,13 @@ export class OrderRoute implements Routes {
     this.router.get(`${this.path}/user`, ValidateQuery(paginatedOrderFetchSchema), AuthMiddleware([Role.User]), this.order.getOrdersOfUser);
     this.router.get(`${this.path}/:id`, ValidateParams(orderByIdSchema), AuthMiddleware([Role.User, Role.Admin]), this.order.oneById);
     this.router.patch(`${this.path}/:id/cancel`, ValidateParams(orderByIdSchema), AuthMiddleware([Role.User]), this.order.cancel);
+    this.router.patch(
+      [`${this.path}/:id/status`, `${this.path}s/:id/status`],
+      AuthMiddleware([Role.User, Role.Admin]),
+      ValidateParams(orderByIdSchema),
+      ValidateBody(orderStatusSchema),
+      this.order.transition,
+    );
     this.router.patch(
       `${this.path}/:id`,
       ValidateParams(orderByIdSchema),
