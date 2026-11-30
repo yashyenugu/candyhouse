@@ -9,6 +9,9 @@ Deduplicate where the effect is stored, and let the database decide:
 
 - **Confirming an order:** a unique index on `paymentId`. A repeat returns the existing order; if two requests
   race, the loser hits the index, its transaction rolls back, and it returns the winner's order.
+- **Refusing a paid order:** a payment ends as an order or as a refund, never both. Each writes a
+  `paymentoutcomes` document whose `_id` is the payment id, so the first one wins. Confirming a refunded
+  payment is refused even if the stock has come back, because Stripe still reports it as succeeded.
 - **Stripe webhooks:** the Stripe event id is inserted under a unique index in the same transaction as the
   change it causes.
 - **`inventory.changed` in product-service:** the `eventId` is recorded in the same transaction as the update,
@@ -19,5 +22,10 @@ In product-service, a message that keeps failing, or can never succeed, goes to 
 
 ## Consequences
 - Retrying is always safe for these operations.
+- An order is refunded only when it is refused for good (sold out, candy removed, or items that differ from
+  what was paid for). A database or network failure leaves the payment alone so the client can retry.
+- A refund Stripe does not accept at once is retried by a worker in order-service, with growing delays up to
+  an hour, until it is accepted. A refund that can never succeed stays in the logs for someone to act on.
+- A customer who pays and never confirms is still charged with no order.
 - Processed event ids accumulate.
 - order-service's consumer has no dead-letter topic: it logs a failed `user` or `candy` message and moves on.

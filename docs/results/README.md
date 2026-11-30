@@ -14,7 +14,7 @@ Measured 2026-11-29.
 
 | Check | Result |
 |---|---|
-| 50 simultaneous confirms for the last unit | 1 order, 49 "insufficient stock", store shows 0 |
+| 50 simultaneous confirms for the last unit | 1 order, 49 "insufficient stock" and refunded, store shows 0 |
 | The same confirmation sent twice | same order both times, stock taken once |
 | order-service killed after commit, before publishing | 1 event waiting while down; published after restart, 1 sale in the ledger |
 | Ledger against inventory after the load tests | 33 candies, 2,087 ledger entries, 0 mismatches |

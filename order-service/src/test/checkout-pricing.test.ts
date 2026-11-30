@@ -63,7 +63,9 @@ describe('confirming a payment', () => {
 
     const { next } = await confirm(items);
 
-    expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 400, message: 'These items do not match what was paid for' }));
+    expect(next).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 400, message: expect.stringContaining('These items do not match what was paid for') }),
+    );
     await expectNothingSold();
   });
 
@@ -135,11 +137,13 @@ describe('a payment started before carts were recorded', () => {
     expect(await onHandOf('mint')).toBe(3);
   });
 
-  it('is refused when more is asked for than was paid, or at another price', async () => {
+  it.each([
+    ['more is asked for than was paid', item('mint', 2), 400],
+    ['the price differs from the catalog', { ...item('mint', 2), price: 1 }, 409],
+  ])('is refused when %s', async (_, line, status) => {
     legacy(200);
 
-    expect((await confirm([item('mint', 2)])).next).toHaveBeenCalledWith(expect.objectContaining({ status: 400 }));
-    expect((await confirm([{ ...item('mint', 2), price: 1 }])).next).toHaveBeenCalledWith(expect.objectContaining({ status: 409 }));
+    expect((await confirm([line])).next).toHaveBeenCalledWith(expect.objectContaining({ status }));
     await expectNothingSold();
   });
 });

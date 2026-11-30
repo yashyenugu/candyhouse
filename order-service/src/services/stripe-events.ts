@@ -2,6 +2,7 @@ import mongoose, { ClientSession } from 'mongoose';
 import Stripe from 'stripe';
 import { withStripe } from '@/lib/stripe';
 import OrderModel from '@/models/order.model';
+import PaymentOutcomeModel from '@/models/payment-outcome.model';
 import ProcessedStripeEventModel from '@/models/processed-stripe-event.model';
 import { normalizeStatus, transitionOrder } from '@/services/order-status';
 import { Status } from '@/utils/types/order';
@@ -12,7 +13,7 @@ type Change = (session: ClientSession) => Promise<void>;
 
 const paymentIdOf = (value: string | { id: string } | null | undefined): string | undefined => (typeof value === 'string' ? value : value?.id);
 
-// A full refund went through: finish the cancelled order.
+// A full refund went through: finish the cancelled order, or close the refund of a refused checkout.
 const onRefunded = async (charge: Stripe.Charge): Promise<Change | undefined> => {
   const paymentId = paymentIdOf(charge.payment_intent);
   // charge.refunded is also sent for partial refunds, which do not finish an order.
@@ -25,7 +26,15 @@ const onRefunded = async (charge: Stripe.Charge): Promise<Change | undefined> =>
       { status: Status.Refunded },
       { session },
     );
-    if (result.matchedCount === 0) logger.warn(`refund for ${paymentId} matched no cancelled order`);
+    if (result.matchedCount > 0) return;
+
+    // No longer due for a retry: Stripe has it, even if our own record of that was lost.
+    const refused = await PaymentOutcomeModel.updateOne(
+      { _id: paymentId, kind: 'refund' },
+      [{ $set: { refundStartedAt: { $ifNull: ['$refundStartedAt', '$$NOW'] } } }, { $unset: 'retryAt' }],
+      { session },
+    );
+    if (refused.matchedCount === 0) logger.warn(`refund for ${paymentId} matched no cancelled order or refused checkout`);
   };
 };
 

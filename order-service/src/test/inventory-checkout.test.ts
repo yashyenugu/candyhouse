@@ -17,7 +17,7 @@ import {
 } from './helpers/stock-db';
 
 const mockRetrieve = jest.fn();
-jest.mock('stripe', () => jest.fn().mockImplementation(() => ({ paymentIntents: { retrieve: mockRetrieve } })));
+jest.mock('stripe', () => jest.fn().mockImplementation(() => ({ paymentIntents: { retrieve: mockRetrieve }, refunds: { create: jest.fn() } })));
 
 const controller = new OrderController();
 
@@ -64,7 +64,9 @@ describe('selling stock', () => {
 
     const { next } = await run(controller.confirmAndCreate, req);
 
-    expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 400, message: 'Insufficient stock for c2: only 1 left' }));
+    expect(next).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 400, message: 'Insufficient stock for c2: only 1 left. Your payment is being refunded.' }),
+    );
     expect(await onHandOf('c1')).toBe(5);
     expect(await OrderModel.countDocuments()).toBe(0);
     expect(await OutboxModel.countDocuments()).toBe(0);

@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { HttpException } from '@exceptions/HttpException';
+import { PaymentRefused } from '@exceptions/PaymentRefused';
 import { logger } from '@utils/logger';
 
 export const ErrorMiddleware = (error: HttpException, req: Request, res: Response, next: NextFunction) => {
@@ -8,7 +9,7 @@ export const ErrorMiddleware = (error: HttpException, req: Request, res: Respons
     const message: string = error.message || 'Something went wrong';
 
     logger.error(`[${req.method}] ${req.path} >> StatusCode:: ${status}, Message:: ${message}`);
-    res.status(status).json({ message });
+    res.status(status).json({ message, ...(error instanceof PaymentRefused ? { refund: error.refund } : {}) });
   } catch (error) {
     next(error);
   }

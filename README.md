@@ -15,7 +15,7 @@ Measured on one laptop (Apple M5 Pro, 18 cores) running the whole stack, with a 
 
 | What | Result |
 |---|---|
-| 50 buyers, 1 unit left | 1 order, 49 told it is sold out, no oversell |
+| 50 buyers, 1 unit left | 1 order, 49 told it is sold out and refunded, no oversell |
 | 50 simultaneous requests for an uncached candy | 1 database read (was 50) |
 | Price shown after a vendor changes it | the new one at once (was the old one, cached for an hour) |
 | Deep page of 200,000 orders (after 190,000 rows) | under 1 ms with index and cursor (37 ms with index and page number, 161 ms with neither) |
@@ -43,7 +43,7 @@ Then, in `scripts/`. Rate limiting is on, so a script run soon after another may
    ```bash
    yarn smoke
    ```
-2. **Concurrency.** 50 paid checkouts for the last unit; exactly one becomes an order:
+2. **Concurrency.** 50 paid checkouts for the last unit; exactly one becomes an order and the rest are refunded:
    ```bash
    node load/race-last-unit.js
    ```

@@ -3,6 +3,7 @@ import { RequestWithUser } from '@/interfaces/auth.interface';
 import CandyModel from '@/models/candy.model';
 import InventoryModel from '@/models/inventory.model';
 import OrderModel from '@/models/order.model';
+import PaymentOutcomeModel from '@/models/payment-outcome.model';
 import {
   orderByIdSchema,
   orderInputSchema,
@@ -15,6 +16,7 @@ import { applyStockChange } from '@/services/inventory';
 import { CartLine, assertCatalogPrices, assertPaidFor, cartDigest, cartTotalCents } from '@/services/cart';
 import { assertCanTransition, transitionOrder } from '@/services/order-status';
 import { refundOrder } from '@/services/refunds';
+import { settleFailedCheckout } from '@/services/checkout-refunds';
 import { withStripe } from '@/lib/stripe';
 import { ordersCreated } from '@/lib/business-metrics';
 import { NEWEST_FIRST, pageSize, paginate } from '@/utils/pagination';
@@ -196,7 +198,7 @@ export class OrderController {
 
       let order;
       let isNewOrder = false;
-      await session.withTransaction(async () => {
+      const placeOrder = async () => {
         isNewOrder = false;
         // Idempotency: a payment that already produced an order returns that order.
         const existing = await OrderModel.findOne({ paymentId: paymentIntentId }).session(session);
@@ -204,6 +206,9 @@ export class OrderController {
           order = existing;
           return;
         }
+        // Refunded money buys nothing, even if the stock has since come back.
+        const refund = await PaymentOutcomeModel.findOne({ _id: paymentIntentId, kind: 'refund' }).session(session);
+        if (refund) throw new HttpException(refund.httpStatus as number, refund.reason as string);
 
         // What each item is and who sold it comes from the catalog, never from the client. Its quantity
         // and price must be the ones paid for.
@@ -241,6 +246,8 @@ export class OrderController {
         );
         order = created;
         isNewOrder = true;
+        // Collides with a refund claimed for this payment by a concurrent request.
+        await PaymentOutcomeModel.create([{ _id: paymentIntentId, kind: 'order', userId: String(req.user._id) }], { session });
 
         // Take the stock. Each decrement matches only while enough is left, so two orders can never both
         // take the last item; throwing rolls the whole transaction back, including the order above.
@@ -255,21 +262,21 @@ export class OrderController {
             throw new HttpException(400, candy ? `Insufficient stock for ${candy.name}: only ${left} left` : 'Candy is no longer available');
           }
         }
-      });
+      };
+
+      try {
+        await session.withTransaction(placeOrder);
+      } catch (error) {
+        // Refunds the payment if the order was refused; resolves if a concurrent request placed it.
+        order = await settleFailedCheckout(paymentIntentId, String(req.user._id), error);
+        isNewOrder = false;
+      }
 
       // Counted after the commit, and not for a replayed payment.
       if (isNewOrder) ordersCreated.inc();
 
       res.send(order);
     } catch (error) {
-      // 11000: a concurrent request for the same payment won the race; replay its order.
-      if ((error as { code?: number })?.code === 11000) {
-        const existing = await OrderModel.findOne({ paymentId: req.body.paymentIntentId });
-        if (existing) {
-          res.send(existing);
-          return;
-        }
-      }
       next(error);
     } finally {
       await session.endSession();

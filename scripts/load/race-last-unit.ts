@@ -1,4 +1,4 @@
-// 50 paid checkouts compete for one unit. Exactly one may succeed.
+// 50 paid checkouts compete for one unit. Exactly one may succeed, and the rest get their money back.
 import assert from "assert/strict";
 import { Account, confirm, createCandy, HttpError, pay, register, seedAdmin, shownStock, stock, waitForStack, waitForStock } from "../lib/shop";
 
@@ -28,17 +28,18 @@ const main = async () => {
     attempts.map(({ customer, paymentIntentId }) =>
       confirm(customer, candy, 1, paymentIntentId).then(
         () => "order" as const,
-        (error: HttpError) => (error.status === 400 && /Insufficient stock/.test(error.message) ? ("sold out" as const) : error.message)
+        (error: HttpError) =>
+          error.status === 400 && /Insufficient stock.*Your payment is being refunded/.test(error.message) ? ("refunded" as const) : error.message
       )
     )
   );
   const count = (outcome: string) => outcomes.filter((o) => o === outcome).length;
-  const other = outcomes.filter((o) => o !== "order" && o !== "sold out");
-  console.log(`${BUYERS} concurrent confirms in ${Date.now() - startedAt}ms: ${count("order")} order, ${count("sold out")} insufficient stock, ${other.length} other`);
+  const other = outcomes.filter((o) => o !== "order" && o !== "refunded");
+  console.log(`${BUYERS} concurrent confirms in ${Date.now() - startedAt}ms: ${count("order")} order, ${count("refunded")} insufficient stock and refunded, ${other.length} other`);
   if (other.length > 0) console.log(other.slice(0, 5));
 
   assert.equal(count("order"), 1, "exactly one order");
-  assert.equal(count("sold out"), BUYERS - 1, "everyone else is told it is sold out");
+  assert.equal(count("refunded"), BUYERS - 1, "everyone else is told it is sold out and refunded");
   await waitForStock(candy, 0, 10000);
   console.log(`Stock shown in the store: ${await shownStock(candy)}. No oversell.`);
 };
