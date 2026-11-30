@@ -1,0 +1,60 @@
+name: Smoke
+
+# Boots the whole stack from the pull request's code and walks a customer journey through it.
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+      - "screenshots/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COMPOSE: docker compose -f development/docker-compose.full.yml -f development/docker-compose.smoke.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: yarn
+          cache-dependency-path: scripts/yarn.lock
+      - name: Install the smoke test
+        working-directory: scripts
+        run: yarn install --frozen-lockfile && yarn typecheck
+      - name: Build images
+        run: $COMPOSE build
+      - name: Start the stack
+        run: $COMPOSE up -d
+      - name: Walk the customer journey
+        working-directory: scripts
+        run: yarn smoke
+      - name: Collect service logs
+        if: failure()
+        run: |
+          mkdir -p service-logs
+          for service in $($COMPOSE config --services); do
+            $COMPOSE logs --no-color "$service" > "service-logs/$service.log" 2>&1 || true
+          done
+          $COMPOSE ps -a > service-logs/containers.txt
+          tar czf service-logs.tgz service-logs
+      - name: Upload service logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: service-logs
+          path: service-logs.tgz
+      - name: Stop the stack
+        if: always()
+        run: $COMPOSE down -v

@@ -13,11 +13,8 @@ import { handleInventoryMessage, handleUserMessage } from './consumers/message-h
 import { DlqMessage, processWithDlq } from './consumers/process-message';
 import { ImageRoutes as ImageRoute } from './routes/image.route';
 
-import { captureConsole } from './lib/logger';
 import { startMetricsServer } from './lib/metrics';
 import { handlingMessage } from './lib/messaging';
-
-captureConsole();
 
 const start = async () => {
   ValidateEnv();

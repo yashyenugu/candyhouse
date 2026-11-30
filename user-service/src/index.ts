@@ -10,12 +10,10 @@ import { isProducerConnected, producer } from "./lib/kafka";
 import mongoose from "mongoose";
 import { Lifecycle } from "./lib/lifecycle";
 import { healthRouter } from "./routers/health.route";
-import { captureConsole } from "./lib/logger";
 import { metricsMiddleware, startMetricsServer } from "./lib/metrics";
 import { requestContext } from "./middleware/request-context.middleware";
 import { getRedis } from "./lib/redis";
 
-captureConsole();
 dotenv.config();
 ValidateEnv()
 
