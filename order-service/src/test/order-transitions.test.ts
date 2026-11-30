@@ -6,6 +6,7 @@ import { signInAs } from './helpers/shipment-api';
 import { clearStockDb, connectStockDb, disconnectStockDb, onHandOf, seedStockedCandy } from './helpers/stock-db';
 
 jest.mock('@config', () => ({ SECRET_KEY: 'test-secret', LOG_FORMAT: 'dev', ORIGIN: '*', NODE_ENV: 'test' }));
+jest.mock('stripe', () => require('./helpers/stripe-mock').stripeModule);
 
 const STATUSES = ['placed', 'packed', 'shipped', 'delivered', 'cancelled', 'refund_pending', 'refunded'];
 // The whole table from the task, written out independently of the implementation.
@@ -57,7 +58,9 @@ describe('PATCH /order/:id/status', () => {
 
     const expected = expectedStatus(from, to, role);
     expect(res.status).toBe(expected);
-    expect((await OrderModel.findById(id))?.status).toBe(expected === 200 ? to : from);
+    // Cancelling starts the refund straight away.
+    const landsOn = to === 'cancelled' ? 'refund_pending' : to;
+    expect((await OrderModel.findById(id))?.status).toBe(expected === 200 ? landsOn : from);
   });
 
   it('walks an order through all four forward states', async () => {

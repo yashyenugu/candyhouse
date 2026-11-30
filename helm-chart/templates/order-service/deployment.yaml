@@ -42,6 +42,19 @@ spec:
             secretKeyRef:
               name: {{ .Values.secrets.kafka.name }}
               key: url
+        # Both keys live in the order-service secret. Without them checkout fails and webhooks are refused.
+        - name: STRIPE_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.secrets.orderService.name }}
+              key: stripe-secret-key
+              optional: true
+        - name: STRIPE_WEBHOOK_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.secrets.orderService.name }}
+              key: stripe-webhook-secret
+              optional: true
         - name: OUTBOX_RELAY_INTERVAL_MS
           value: "{{ .Values.orderService.outboxRelay.intervalMs }}"
         - name: OUTBOX_RELAY_BATCH_SIZE

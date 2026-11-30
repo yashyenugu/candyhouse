@@ -12,7 +12,9 @@ import { Status } from '@/utils/types/order';
 
 const mockRetrieve = jest.fn();
 const mockCreateIntent = jest.fn();
-jest.mock('stripe', () => jest.fn().mockImplementation(() => ({ paymentIntents: { retrieve: mockRetrieve, create: mockCreateIntent } })));
+jest.mock('stripe', () =>
+  jest.fn().mockImplementation(() => ({ paymentIntents: { retrieve: mockRetrieve, create: mockCreateIntent }, refunds: { create: jest.fn() } })),
+);
 const mockSend = jest.fn();
 jest.mock('@/lib/kafka', () => ({
   producer: { connect: jest.fn(), send: (...args: unknown[]) => mockSend(...args) },
@@ -176,7 +178,8 @@ describe('cancel', () => {
     const { next } = await run(controller.cancel, { user: { _id: userId, role: 'user' }, params: { id: order._id.toString() } });
 
     expect(next).not.toHaveBeenCalled();
-    expect((await OrderModel.findById(order._id))?.status).toBe(Status.Cancelled);
+    // Cancelled, and its refund started.
+    expect((await OrderModel.findById(order._id))?.status).toBe(Status.RefundPending);
     const outbox = await OutboxModel.findOne();
     expect(outbox?.topic).toBe('inventory.changed');
     expect((await InventoryModel.findOne({ candyId: 'c1' }))?.onHand).toBe(2);

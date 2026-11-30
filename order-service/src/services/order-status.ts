@@ -37,9 +37,13 @@ const restock = async (order: Order, session: ClientSession): Promise<void> => {
   }
 };
 
-// Moves an order to a new status inside the caller's transaction, with whatever stock change that
-// move implies. Customers can only act on their own orders.
-export const transitionOrder = async (orderId: string, to: Status, user: { _id: unknown; role: string }, session: ClientSession): Promise<void> => {
+// Loads the order and refuses the move unless this user may make it. Customers can only act on their own orders.
+export const assertCanTransition = async (
+  orderId: string,
+  to: Status,
+  user: { _id: unknown; role: string },
+  session: ClientSession | null = null,
+) => {
   const order = await OrderModel.findOne({ _id: orderId }).session(session);
 
   // Someone else's order answers like a missing one, so its existence is not leaked.
@@ -53,6 +57,12 @@ export const transitionOrder = async (orderId: string, to: Status, user: { _id: 
   if (!canTransition(from, to, user.role)) {
     throw new HttpException(403, `You cannot move an order from ${from} to ${to}`);
   }
+  return order;
+};
+
+// Moves an order to a new status inside the caller's transaction, with whatever stock change that move implies.
+export const transitionOrder = async (orderId: string, to: Status, user: { _id: unknown; role: string }, session: ClientSession): Promise<void> => {
+  const order = await assertCanTransition(orderId, to, user, session);
 
   // Matching on the status we just checked stops two simultaneous moves from both applying.
   const moved = await OrderModel.updateOne({ _id: orderId, status: order.status }, { status: to }, { session });

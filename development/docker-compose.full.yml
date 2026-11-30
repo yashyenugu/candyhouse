@@ -7,6 +7,9 @@
 # Stripe and Cloudinary values are optional; without them checkout and image upload fail,
 # everything else works. Pass them from your shell or a gitignored env file:
 #   STRIPE_SECRET_KEY=sk_test_... NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_... docker compose ...
+# To receive Stripe webhooks locally, run the Stripe CLI and pass the secret it prints:
+#   stripe listen --forward-to localhost:4002/webhooks/stripe
+#   STRIPE_WEBHOOK_SECRET=whsec_... docker compose ...
 #
 # Mongo is a single-node replica set whose member is "localhost:27017", so containers connect with
 # directConnection=true (no replica set discovery). Transactions still work through the primary.
@@ -89,6 +92,7 @@ services:
       ORIGIN: http://localhost:${UI_PORT:-3000}
       CREDENTIALS: "true"
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
 
   store-ui:
     restart: unless-stopped

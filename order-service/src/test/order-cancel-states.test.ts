@@ -6,6 +6,7 @@ import { signInAs } from './helpers/shipment-api';
 import { clearStockDb, connectStockDb, disconnectStockDb, onHandOf, seedStockedCandy } from './helpers/stock-db';
 
 jest.mock('@config', () => ({ SECRET_KEY: 'test-secret', LOG_FORMAT: 'dev', ORIGIN: '*', NODE_ENV: 'test' }));
+jest.mock('stripe', () => require('./helpers/stripe-mock').stripeModule);
 
 let admin: string;
 let customer: { token: string; id: string };
@@ -26,7 +27,7 @@ describe('cancelling by status', () => {
   it.each(['placed', 'pending'])('lets the customer cancel a %s order and restocks', async status => {
     const id = await seedOrder(customer.id, status);
 
-    expect((await cancel(customer.token, id)).body.status).toBe('cancelled');
+    expect((await cancel(customer.token, id)).body.status).toBe('refund_pending');
     expect(await onHandOf('mint')).toBe(7);
   });
 
@@ -36,7 +37,7 @@ describe('cancelling by status', () => {
     expect((await cancel(customer.token, id)).status).toBe(403);
     expect(await onHandOf('mint')).toBe(5);
 
-    expect((await adminCancel(id)).body.status).toBe('cancelled');
+    expect((await adminCancel(id)).body.status).toBe('refund_pending');
     expect(await onHandOf('mint')).toBe(7);
   });
 

@@ -126,6 +126,7 @@ secrets:
   userService:
     create: true
     name: user-service-secrets
+  # Besides mongo-uri, order-service reads stripe-secret-key and stripe-webhook-secret from this secret.
   orderService:
     create: true
     name: order-service-secrets

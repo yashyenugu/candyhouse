@@ -6,11 +6,12 @@ import CandyModel from '@/models/candy.model';
 import InventoryModel from '@/models/inventory.model';
 import OrderModel from '@/models/order.model';
 import OutboxModel from '@/models/outbox.model';
+import ProcessedStripeEventModel from '@/models/processed-stripe-event.model';
 import ShipmentModel from '@/models/shipment.model';
 import StockLedgerModel from '@/models/stock-ledger.model';
 import { UserModel } from '@/models/user.model';
 
-const models = [CandyModel, InventoryModel, OrderModel, OutboxModel, ShipmentModel, StockLedgerModel, UserModel];
+const models = [CandyModel, InventoryModel, OrderModel, OutboxModel, ProcessedStripeEventModel, ShipmentModel, StockLedgerModel, UserModel];
 
 let replset: MongoMemoryReplSet;
 

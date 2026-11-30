@@ -15,7 +15,7 @@ import {
 } from './helpers/stock-db';
 
 const mockRetrieve = jest.fn();
-jest.mock('stripe', () => jest.fn().mockImplementation(() => ({ paymentIntents: { retrieve: mockRetrieve } })));
+jest.mock('stripe', () => jest.fn().mockImplementation(() => ({ paymentIntents: { retrieve: mockRetrieve }, refunds: { create: jest.fn() } })));
 
 const controller = new OrderController();
 
