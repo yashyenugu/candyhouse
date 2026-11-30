@@ -2,10 +2,9 @@ import { Router } from 'express';
 import { Routes } from '@interfaces/routes.interface';
 
 import { CandyController } from '@/controllers/candy.controller';
-import { ValidateBody, ValidateParams, ValidateQuery } from '@/middlewares/validation.middleware';
-import { candyByIdSchema, candySchema, candyUpdateSchema, paginatedCandyFetchSchema } from '@/utils/schemas/candy';
 import { AuthMiddleware } from '@/middlewares/auth.middleware';
 import { ImageController } from '@/controllers/image.controller';
+import { Role } from '@/utils/types/user';
 
 export class ImageRoutes implements Routes {
   public router = Router();
@@ -17,6 +16,7 @@ export class ImageRoutes implements Routes {
   }
 
   private initializeRoutes() {
-    this.router.get(`${this.path}`, this.image.signedUrl);
+    // The signature lets its holder upload to our media account, so only vendors get one.
+    this.router.get(`${this.path}`, AuthMiddleware([Role.Vendor]), this.image.signedUrl);
   }
 }
