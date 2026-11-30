@@ -9,6 +9,7 @@ import { connectDB } from './lib/mongoose';
 import { MONGO_URI } from './config';
 import { consumer, isProducerConnected, producer } from './lib/kafka';
 import { handleCandyMessage, handleUserMessage } from './consumers/message-handlers';
+import { DlqMessage, processWithDlq } from './consumers/process-message';
 import { startOutboxRelay, stopOutboxRelay } from './workers/outbox-relay';
 import { startRefundRetries, stopRefundRetries } from './workers/refund-retry';
 import { logger } from './utils/logger';
@@ -55,27 +56,32 @@ const start = async () => {
   startRefundRetries();
 
   await consumer.connect();
+  // Before consuming: a message that cannot be handled is published to its dead-letter topic.
+  await producer.connect();
   await consumer.subscribe({ topics: ['user', 'candy'] });
 
+  const sendToDlq = async ({ topic, key, value, headers }: DlqMessage) => {
+    await producer.send({ topic, messages: [{ key, value, headers }] });
+  };
+
   await consumer.run({
-    eachMessage: async ({ topic, message }) => {
+    eachMessage: async ({ topic, partition, message }) => {
       if (!message.value) return;
-      const value = message.value.toString();
-      await handlingMessage(topic, message.headers, async () => {
-        try {
-          if (topic === 'candy') {
-            await handleCandyMessage(value);
-          } else if (topic === 'user') {
-            await handleUserMessage(value);
-          }
-        } catch (err) {
-          logger.error(`handling ${topic} message failed: ${err instanceof Error ? err.message : String(err)}`);
-        }
-      });
+
+      const headers: Record<string, string> = {};
+      for (const [name, header] of Object.entries(message.headers ?? {})) {
+        if (header !== undefined) headers[name] = header.toString();
+      }
+      const incoming = { topic, partition, offset: message.offset, key: message.key?.toString(), value: message.value.toString(), headers };
+
+      const handler =
+        topic === 'candy' ? () => handleCandyMessage(incoming.value) : topic === 'user' ? () => handleUserMessage(incoming.value) : undefined;
+      if (!handler) return;
+
+      await handlingMessage(topic, message.headers, () => processWithDlq(incoming, handler, { sendToDlq }));
     },
   });
 
-  await producer.connect();
   startOutboxRelay();
 };
 

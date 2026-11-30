@@ -22,7 +22,8 @@ Deduplicate where the effect is stored, and let the database decide:
   and a version check drops events older than what is stored.
 - **`user` and `candy` consumers:** upserts keyed by `appId`, so applying one twice changes nothing.
 
-In product-service, a message that keeps failing, or can never succeed, goes to `<topic>.dlq`.
+In product-service and order-service, a message that keeps failing, or can never succeed, goes to `<topic>.dlq`.
+Both read `user`, so the `x-consumer` header on order-service's says which one gave up.
 
 ## Consequences
 - Retrying is always safe for these operations.
@@ -36,4 +37,4 @@ In product-service, a message that keeps failing, or can never succeed, goes to 
   order returns to `refund_pending`, an error is logged and `refunds_failed_total` goes up, so someone can pay
   the customer another way and mark it refunded.
 - Processed event ids accumulate.
-- order-service's consumer has no dead-letter topic: it logs a failed `user` or `candy` message and moves on.
+- Nothing replays a dead-letter topic, and nothing alerts on one beyond the `[DLQ]` error log line.
