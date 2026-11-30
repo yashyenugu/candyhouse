@@ -34,7 +34,8 @@ export const metricsMiddleware = (req: Request, res: Response, next: NextFunctio
 };
 
 // Served on its own port, which is not exposed through the ingress.
-export const startMetricsServer = (port: number) => {
+// host is left unset in a deployment, so the scraper can reach it from outside the container.
+export const startMetricsServer = (port: number, host?: string) => {
   const server = http.createServer((req, res) => {
     if (req.url?.split('?')[0] !== '/metrics') {
       res.statusCode = 404;
@@ -54,6 +55,6 @@ export const startMetricsServer = (port: number) => {
       });
   });
   server.on('error', error => logger.error(`metrics server failed: ${error.message}`));
-  server.listen(port);
+  server.listen(port, host);
   return server;
 };

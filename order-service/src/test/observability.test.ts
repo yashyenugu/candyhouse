@@ -131,9 +131,9 @@ describe('metrics', () => {
   });
 
   it('serves /metrics on its own port and nothing else', async () => {
-    const server = startMetricsServer(0);
+    const server = startMetricsServer(0, '127.0.0.1');
     await new Promise(resolve => server.once('listening', resolve));
-    const url = `http://localhost:${(server.address() as { port: number }).port}`;
+    const url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
 
     expect((await request(url).get('/metrics')).text).toContain('orders_created_total');
     expect((await request(url).get('/')).status).toBe(404);
