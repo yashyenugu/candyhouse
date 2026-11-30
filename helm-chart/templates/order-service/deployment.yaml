@@ -59,6 +59,12 @@ spec:
             secretKeyRef:
               name: {{ .Values.secrets.kafka.name }}
               key: url
+        # Verifies the tokens user-service signs: the same value as its JWT_SECRET.
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.secrets.jwt.name }}
+              key: secret
         # Both keys live in the order-service secret. Without them checkout fails and webhooks are refused.
         - name: STRIPE_SECRET_KEY
           valueFrom:

@@ -34,6 +34,11 @@ spec:
         {{- end }}
         - name: NODE_ENV
           value: {{ .Values.global.environment }}
+        # The product cache lives in Redis, which requires a password.
+        - name: REDIS_USE_SENTINEL
+          value: "true"
+        - name: REDIS_PASSWORD
+          value: "{{ .Values.redis.auth.password }}"
         - name: PORT
           value: "{{ .Values.productService.service.targetPort }}"
         - name: LOG_FORMAT
@@ -72,6 +77,12 @@ spec:
             secretKeyRef:
               name: {{ .Values.secrets.kafka.name }}
               key: url
+        # Verifies the tokens user-service signs: the same value as its JWT_SECRET.
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.secrets.jwt.name }}
+              key: secret
         resources:
           {{- toYaml .Values.productService.resources | nindent 10 }}
         livenessProbe:
