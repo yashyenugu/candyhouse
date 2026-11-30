@@ -31,6 +31,13 @@ export class Outbox {
   @prop({ type: Date })
   sentAt?: Date;
 
+  // The request that caused the event and its trace, carried on to the consumer.
+  @prop({ type: String })
+  requestId?: string;
+
+  @prop({ type: mongoose.SchemaTypes.Mixed })
+  trace?: Record<string, string>;
+
   readonly createdAt!: Date;
 
   readonly updatedAt!: Date;

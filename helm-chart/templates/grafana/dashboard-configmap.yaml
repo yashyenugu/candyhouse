@@ -1,0 +1,12 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: candyhouse-checkout-dashboard
+  labels:
+    # kube-prometheus-stack's Grafana loads ConfigMaps with this label.
+    grafana_dashboard: "1"
+data:
+  checkout.json: |-
+    {{- .Files.Get "dashboards/checkout.json" | nindent 4 }}
+{{- end }}

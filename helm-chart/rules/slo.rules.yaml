@@ -1,0 +1,34 @@
+# Objective: 99% of checkout confirm requests complete in under 2s, over 7 days.
+groups:
+  - name: checkout-confirm-slo
+    rules:
+      # Share of confirm requests slower than 2s, over several windows.
+      - record: slo:checkout_confirm_slow:ratio_rate5m
+        expr: 1 - (sum(rate(http_request_duration_seconds_bucket{route="/order/confirm",le="2"}[5m])) / sum(rate(http_request_duration_seconds_count{route="/order/confirm"}[5m])))
+      - record: slo:checkout_confirm_slow:ratio_rate30m
+        expr: 1 - (sum(rate(http_request_duration_seconds_bucket{route="/order/confirm",le="2"}[30m])) / sum(rate(http_request_duration_seconds_count{route="/order/confirm"}[30m])))
+      - record: slo:checkout_confirm_slow:ratio_rate1h
+        expr: 1 - (sum(rate(http_request_duration_seconds_bucket{route="/order/confirm",le="2"}[1h])) / sum(rate(http_request_duration_seconds_count{route="/order/confirm"}[1h])))
+      - record: slo:checkout_confirm_slow:ratio_rate6h
+        expr: 1 - (sum(rate(http_request_duration_seconds_bucket{route="/order/confirm",le="2"}[6h])) / sum(rate(http_request_duration_seconds_count{route="/order/confirm"}[6h])))
+      - record: slo:checkout_confirm_slow:ratio_rate7d
+        expr: 1 - (sum(rate(http_request_duration_seconds_bucket{route="/order/confirm",le="2"}[7d])) / sum(rate(http_request_duration_seconds_count{route="/order/confirm"}[7d])))
+
+      # Burn rate: how many times faster than allowed the 1% error budget is being spent. A short window
+      # alongside the long one stops the alert as soon as the problem does.
+      - alert: CheckoutLatencyBudgetBurningFast
+        expr: slo:checkout_confirm_slow:ratio_rate1h > (14.4 * 0.01) and slo:checkout_confirm_slow:ratio_rate5m > (14.4 * 0.01)
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: Checkout confirm is far too slow
+          description: '{{ $value | humanizePercentage }} of confirms took over 2s in the last hour; at this rate the 7 day budget is gone in about 12 hours.'
+      - alert: CheckoutLatencyBudgetBurningSlowly
+        expr: slo:checkout_confirm_slow:ratio_rate6h > (6 * 0.01) and slo:checkout_confirm_slow:ratio_rate30m > (6 * 0.01)
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: Checkout confirm is slower than the objective allows
+          description: '{{ $value | humanizePercentage }} of confirms took over 2s in the last 6 hours.'

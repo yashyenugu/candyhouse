@@ -9,6 +9,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { producer } from '@/lib/kafka';
 import { UserModel } from '@/models/user.model';
 import { invalidateCandy, loadCandy } from '@/utils/candy-cache';
+import { currentRequestId } from '@/lib/context';
+import { captureTraceContext } from '@/lib/tracing';
 import { NEWEST_FIRST, pageSize, paginate } from '@/utils/pagination';
 
 export class CandyController {
@@ -108,7 +110,13 @@ export class CandyController {
       await producer.connect();
       await producer.send({
         topic: 'candy',
-        messages: [{ key: candy.appId, value: JSON.stringify(candyObj) }],
+        messages: [
+          {
+            key: candy.appId,
+            value: JSON.stringify(candyObj),
+            headers: { ...captureTraceContext(), ...(currentRequestId() ? { 'x-request-id': currentRequestId() as string } : {}) },
+          },
+        ],
       });
 
       res.send(candy);

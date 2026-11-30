@@ -386,3 +386,12 @@ redis:
       cpu: "500m"
       memory: "64Mi"      # Set memory request to 64MB for each Redis instance
 
+
+# Metrics are always served by the services on port 9464. Enabling this adds ServiceMonitor, alert rule
+# and dashboard objects for kube-prometheus-stack, which must be installed first (it provides the CRDs).
+monitoring:
+  enabled: false
+  # The release label your Prometheus selects on.
+  prometheusRelease: kube-prometheus-stack
+  # Set to an OTLP/HTTP endpoint (e.g. http://jaeger-collector:4318) to turn tracing on.
+  otlpEndpoint: ""

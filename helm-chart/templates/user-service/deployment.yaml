@@ -23,7 +23,15 @@ spec:
         imagePullPolicy: {{ .Values.userService.image.pullPolicy }}
         ports:
         - containerPort: {{ .Values.userService.service.targetPort }}
+        - name: metrics
+          containerPort: 9464
         env:
+        - name: METRICS_PORT
+          value: "9464"
+        {{- if .Values.monitoring.otlpEndpoint }}
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: "{{ .Values.monitoring.otlpEndpoint }}"
+        {{- end }}
         - name: NODE_ENV
           value: {{ .Values.global.environment }}
         # Rate limiting. One proxy hop (the ingress) stands between clients and this service.

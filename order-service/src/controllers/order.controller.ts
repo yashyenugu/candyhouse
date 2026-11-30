@@ -15,6 +15,7 @@ import { applyStockChange } from '@/services/inventory';
 import { assertCanTransition, transitionOrder } from '@/services/order-status';
 import { refundOrder } from '@/services/refunds';
 import { withStripe } from '@/lib/stripe';
+import { ordersCreated } from '@/lib/business-metrics';
 import { NEWEST_FIRST, pageSize, paginate } from '@/utils/pagination';
 import { Status } from '@/utils/types/order';
 import { Role } from '@/utils/types/user';
@@ -189,7 +190,9 @@ export class OrderController {
       }
 
       let order;
+      let isNewOrder = false;
       await session.withTransaction(async () => {
+        isNewOrder = false;
         // Idempotency: a payment that already produced an order returns that order.
         const existing = await OrderModel.findOne({ paymentId: paymentIntentId }).session(session);
         if (existing) {
@@ -211,6 +214,7 @@ export class OrderController {
           { session },
         );
         order = created;
+        isNewOrder = true;
 
         // Take the stock. Each decrement matches only while enough is left, so two orders can never both
         // take the last item; throwing rolls the whole transaction back, including the order above.
@@ -226,6 +230,9 @@ export class OrderController {
           }
         }
       });
+
+      // Counted after the commit, and not for a replayed payment.
+      if (isNewOrder) ordersCreated.inc();
 
       res.send(order);
     } catch (error) {

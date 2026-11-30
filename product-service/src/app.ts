@@ -5,11 +5,12 @@ import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import hpp from 'hpp';
-import morgan from 'morgan';
-import { NODE_ENV, PORT, LOG_FORMAT, ORIGIN, CREDENTIALS } from '@config';
+import { NODE_ENV, PORT, ORIGIN, CREDENTIALS } from '@config';
 import { Routes } from '@interfaces/routes.interface';
 import { ErrorMiddleware } from '@middlewares/error.middleware';
-import { logger, stream } from '@utils/logger';
+import { logger } from '@utils/logger';
+import { metricsMiddleware } from '@/lib/metrics';
+import { requestContext } from '@/middlewares/request-context.middleware';
 import { Lifecycle } from '@/lib/lifecycle';
 import { connectDB } from './lib/mongoose';
 
@@ -47,7 +48,7 @@ export class App {
   private initializeMiddlewares() {
     // First, so that nothing else runs for a request refused during shutdown.
     if (this.lifecycle) this.app.use(this.lifecycle.middleware);
-    this.app.use(morgan(LOG_FORMAT, { stream }));
+    this.app.use(metricsMiddleware);
     this.app.use(cors({ origin: ORIGIN, credentials: CREDENTIALS }));
     this.app.use(hpp());
     this.app.use(helmet());
@@ -55,6 +56,7 @@ export class App {
     this.app.use(express.json());
     this.app.use(express.urlencoded({ extended: true }));
     this.app.use(cookieParser());
+    this.app.use(requestContext);
   }
 
   private initializeRoutes(routes: Routes[]) {

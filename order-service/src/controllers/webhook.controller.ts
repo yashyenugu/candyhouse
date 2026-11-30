@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from 'express';
 import Stripe from 'stripe';
 import { HttpException } from '@/exceptions/HttpException';
 import { handleStripeEvent } from '@/services/stripe-events';
+import { webhooksReceived } from '@/lib/business-metrics';
 
 export class WebhookController {
   public stripe = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -19,6 +20,7 @@ export class WebhookController {
         throw new HttpException(400, 'Invalid webhook signature');
       }
 
+      webhooksReceived.inc({ kind: event.type });
       res.send({ received: true, result: await handleStripeEvent(event) });
     } catch (error) {
       next(error);

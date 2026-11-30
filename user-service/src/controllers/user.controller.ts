@@ -10,6 +10,8 @@ import {
 } from "../utils/schemas/user";
 import { z } from "zod";
 import { producer } from "../lib/kafka";
+import { currentRequestId } from "../lib/context";
+import { captureTraceContext } from "../lib/tracing";
 import { v4 as uuidv4 } from "uuid";
 
 
@@ -43,7 +45,13 @@ const registerAs = (role: Role.User | Role.Vendor): ExpressResponse => async (re
     await producer.connect();
     await producer.send({
       topic: "user",
-      messages: [{ value: message, key: user.appId }],
+      messages: [
+        {
+          value: message,
+          key: user.appId,
+          headers: { ...captureTraceContext(), ...(currentRequestId() ? { "x-request-id": currentRequestId() as string } : {}) },
+        },
+      ],
     });
 
     res.status(201).json({

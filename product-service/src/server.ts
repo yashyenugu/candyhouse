@@ -1,3 +1,4 @@
+import { METRICS_PORT, tracing } from './instrument';
 import { App } from '@/app';
 import { ValidateEnv } from '@utils/validateEnv';
 import { connectDB } from './lib/mongoose';
@@ -12,8 +13,15 @@ import { handleInventoryMessage, handleUserMessage } from './consumers/message-h
 import { DlqMessage, processWithDlq } from './consumers/process-message';
 import { ImageRoutes as ImageRoute } from './routes/image.route';
 
+import { captureConsole } from './lib/logger';
+import { startMetricsServer } from './lib/metrics';
+import { handlingMessage } from './lib/messaging';
+
+captureConsole();
+
 const start = async () => {
   ValidateEnv();
+  const metrics = startMetricsServer(METRICS_PORT);
 
   // Listen first: the process is alive while it connects, and /readyz says when it can take traffic.
   const lifecycle = new Lifecycle();
@@ -24,6 +32,8 @@ const start = async () => {
     { name: 'kafka consumer', close: () => consumer.disconnect() },
     { name: 'kafka producer', close: () => producer.disconnect() },
     { name: 'mongo', close: () => mongoose.disconnect() },
+    { name: 'metrics', close: async () => metrics.close() },
+    { name: 'tracing', close: async () => tracing?.shutdown() },
     { name: 'redis', close: closeRedis },
   ]);
 
@@ -65,7 +75,7 @@ const start = async () => {
           : undefined;
       if (!handler) return;
 
-      await processWithDlq(incoming, handler, { sendToDlq });
+      await handlingMessage(topic, message.headers, () => processWithDlq(incoming, handler, { sendToDlq }));
     },
   });
 };

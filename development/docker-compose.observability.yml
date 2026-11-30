@@ -1,0 +1,52 @@
+# Prometheus, Grafana and Jaeger on top of the full stack:
+#
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 docker compose \
+#     -f development/docker-compose.full.yml -f development/docker-compose.observability.yml up --build
+#
+# Grafana http://localhost:3002 (dashboard "CandyHouse checkout"), Prometheus http://localhost:9090,
+# Jaeger http://localhost:16686. Traces are sent only when OTEL_EXPORTER_OTLP_ENDPOINT is set.
+services:
+  user-service:
+    environment:
+      METRICS_PORT: "9464"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  product-service:
+    environment:
+      METRICS_PORT: "9464"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  order-service:
+    environment:
+      METRICS_PORT: "9464"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../helm-chart/rules/slo.rules.yaml:/etc/prometheus/slo.rules.yaml:ro
+    ports:
+      - "9090:9090"
+    networks:
+      - candyhouse-dev
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../helm-chart/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3002:3000"
+    networks:
+      - candyhouse-dev
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.58
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "16686:16686"
+    networks:
+      - candyhouse-dev
