@@ -12,4 +12,5 @@ export enum PRODUCT_RQ {
 export enum ORDER_RQ {
   PAGINATED_ORDERS = "PAGINATED_ORDERS",
   ORDER = "ORDER",
+  SHIPMENTS = "SHIPMENTS",
 }

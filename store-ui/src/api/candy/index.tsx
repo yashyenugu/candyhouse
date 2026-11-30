@@ -66,6 +66,20 @@ export const usePaginatedCandyQueryVendor = (page?: number) => {
   return { data, isLoading };
 };
 
+// The vendor's whole catalog (up to 100), for pickers.
+export const useVendorCatalogQuery = () =>
+  useQuery<PaginatedCandyResponse>({
+    queryKey: [PRODUCT_RQ.VENDOR, "catalog"],
+    queryFn: async () => {
+      const authToken = localStorage.getItem("auth.token");
+      const response = await axios.get("/candy/vendor", {
+        headers: { Authorization: `Bearer ${authToken || ""}` },
+        params: { limit: 100, page: 1 },
+      });
+      return response.data;
+    },
+  });
+
 export const useCandyByIdQuery = (id: string) => {
   const { data, isLoading } = useQuery<Candy>({
     queryKey: [PRODUCT_RQ.CANDY, id],
