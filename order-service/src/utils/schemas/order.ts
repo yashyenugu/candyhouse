@@ -40,7 +40,8 @@ export const paginatedOrderFetchSchema = z.object({
 });
 
 export const orderByIdSchema = z.object({
-  id: z.string({ required_error: 'Order Id required' }),
+  // A database id: anything else could only fail inside the query, as a server error.
+  id: z.string({ required_error: 'Order Id required' }).regex(/^[a-f0-9]{24}$/i, 'Invalid order id'),
 });
 
 export const orderConfirmSchema = z.object({

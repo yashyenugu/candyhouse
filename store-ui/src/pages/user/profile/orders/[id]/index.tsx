@@ -40,7 +40,7 @@ const Order: NextPageWithLayout = () => {
     data: order,
     
     refetch,
-  } = useOrderByIdQuery(router.query.id as string);
+  } = useOrderByIdQuery(router.query.id as string | undefined);
 
   const [isCancellationModalOpen, setIsCancellationModalOpen] = useState(false);
 

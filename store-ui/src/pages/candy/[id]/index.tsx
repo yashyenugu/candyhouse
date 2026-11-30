@@ -40,7 +40,7 @@ const Candy: NextPageWithLayout = () => {
   const dispatch = useAppDispatch();
 
   const { isLoading: isCandyLoading, data: candy } = useCandyByIdQuery(
-    router.query.id as string
+    router.query.id as string | undefined
   );
 
   // const { mutate, isLoading } = api.review.create.useMutation({

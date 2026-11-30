@@ -123,12 +123,14 @@ export const usePaginatedOrderQuery = (cursor?: string) => {
   return { data, isLoading };
 };
 
-export const useOrderByIdQuery = (id: string) => {
+export const useOrderByIdQuery = (id?: string) => {
   const { data, isLoading, refetch } = useQuery<Order>({
     queryKey: [ORDER_RQ.ORDER, id],
+    // On a reload the router has no id on the first render.
+    enabled: Boolean(id),
     queryFn: async () => {
       const authToken = localStorage.getItem("auth.token");
-      const response = await axios.get(`/order/${id}`, {
+      const response = await axios.get(`/order/${String(id)}`, {
         headers: {
           Authorization: `Bearer ${authToken || ""}`,
         },

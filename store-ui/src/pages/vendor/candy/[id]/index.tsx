@@ -37,7 +37,7 @@ const Candy: NextPageWithLayout = () => {
 
   const { mutate } = useUpdateCandyMutation(router.query.id as string);
 
-  const { data: candy } = useCandyByIdQuery(router.query.id as string);
+  const { data: candy } = useCandyByIdQuery(router.query.id as string | undefined);
 
   const imageRef = React.useRef<any>();
   const { imageDataURI, imageUrl, uploadFile } = useImageUpload();

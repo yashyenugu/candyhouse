@@ -25,7 +25,7 @@ const Order: NextPageWithLayout = () => {
     isLoading: isCandyLoading,
     data: order,
     refetch,
-  } = useOrderByIdQuery(router.query.id as string);
+  } = useOrderByIdQuery(router.query.id as string | undefined);
 
   const { mutate, isPending } = useOrderStatusMutation({
     async onSuccess() {
