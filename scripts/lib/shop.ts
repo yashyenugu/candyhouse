@@ -12,12 +12,14 @@ export const STRIPE = process.env.SMOKE_STRIPE_URL || "http://localhost:12111";
 export const WEBHOOK_SECRET = process.env.SMOKE_WEBHOOK_SECRET || "whsec_smoke_local_only";
 
 export const ROOT = join(__dirname, "..", "..");
-export const COMPOSE = "docker compose -f development/docker-compose.full.yml -f development/docker-compose.smoke.yml";
+// Set SMOKE_COMPOSE if the stack was started with other compose files or another project name.
+export const COMPOSE =
+  process.env.SMOKE_COMPOSE || "docker compose -f development/docker-compose.full.yml -f development/docker-compose.smoke.yml";
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class HttpError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(readonly status: number, message: string, readonly retryAfterSeconds?: number) {
     super(message);
   }
 }
@@ -38,7 +40,10 @@ export const request = async <T = any>(
     signal: AbortSignal.timeout(15000),
   });
   const text = await response.text();
-  if (!response.ok) throw new HttpError(response.status, `${method} ${url} -> ${response.status} ${text.slice(0, 300)}`);
+  if (!response.ok) {
+    const retryAfter = Number(response.headers.get("retry-after")) || undefined;
+    throw new HttpError(response.status, `${method} ${url} -> ${response.status} ${text.slice(0, 300)}`, retryAfter);
+  }
   try {
     return JSON.parse(text) as T;
   } catch {
@@ -81,15 +86,29 @@ export interface Account {
   token: string;
 }
 
+// Sign-up and sign-in are limited per client address, and running a few scripts in a row reaches that
+// limit. Waits as long as the service asks.
+const patiently = async <T>(call: () => Promise<T>): Promise<T> => {
+  for (;;) {
+    try {
+      return await call();
+    } catch (error) {
+      if (!(error instanceof HttpError) || error.status !== 429 || !error.retryAfterSeconds || error.retryAfterSeconds > 90) throw error;
+      console.log(`rate limited, waiting ${error.retryAfterSeconds}s`);
+      await sleep(error.retryAfterSeconds * 1000);
+    }
+  }
+};
+
 export const register = async (kind: "customer" | "vendor", name: string): Promise<Account> => {
   const email = `${name}-${RUN_ID}@smoke.example.com`;
   const path = kind === "vendor" ? "/users/register-vendor" : "/users/register";
-  await request("POST", `${USER}${path}`, { body: { name, email, password: PASSWORD, confirmPassword: PASSWORD } });
+  await patiently(() => request("POST", `${USER}${path}`, { body: { name, email, password: PASSWORD, confirmPassword: PASSWORD } }));
   return login(email);
 };
 
 export const login = async (email: string): Promise<Account> => {
-  const { accessToken } = await request("POST", `${USER}/users/login`, { body: { email, password: PASSWORD } });
+  const { accessToken } = await patiently(() => request("POST", `${USER}/users/login`, { body: { email, password: PASSWORD } }));
   return { email, token: accessToken };
 };
 

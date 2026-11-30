@@ -7,7 +7,66 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-100%25-blue)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**CandyHouse** is an e-commerce platform built using microservices patterns. The project demonstrates system design concepts including event-driven architecture, distributed caching, inventory management, and containerized deployment.
+**CandyHouse** is a Fulfilled-by-CandyHouse marketplace: vendors list candies and send stock to CandyHouse's warehouse, an administrator receives each shipment, and customers buy from that stock and are refunded if they cancel before packing. It is four services (users, products, orders, and a Next.js store) that each own their database and talk over Kafka and HTTP. order-service owns stock, so an order, the stock it takes and the event announcing it commit in one transaction.
+
+## 📊 Results
+
+Measured on one laptop (Apple M5 Pro, 18 cores) running the whole stack, with a stand-in for Stripe. Method, full tables and commands: [docs/results](./docs/results/README.md).
+
+| What | Result |
+|---|---|
+| 50 buyers, 1 unit left | 1 order, 49 told it is sold out, no oversell |
+| 50 simultaneous requests for an uncached candy | 1 database read (was 50) |
+| Price shown after a vendor changes it | the new one at once (was the old one, cached for an hour) |
+| Deep page of 200,000 orders (after 190,000 rows) | under 1 ms with index and cursor (37 ms with index and page number, 161 ms with neither) |
+| Browsing, 200 virtual shoppers | 560 requests/s, p95 155 ms, 0% failed |
+| Checkout, 50 virtual customers | 34 orders/s, confirm p95 50 ms, 0% failed |
+| Stock in the store during that checkout load | lagged by 17 s at p50, 32 s at p95: the outbox relay could not keep up |
+
+**Architecture:** [diagram](./screenshots/Architecture.png) · [decision records](./docs/decisions) · conventions and service boundaries in [AGENTS.md](./AGENTS.md)
+
+## ✅ Proof you can run yourself
+
+You need Docker, Node 20 and yarn. Start the whole stack with the stand-in Stripe, then install the scripts:
+
+```bash
+docker compose -f development/docker-compose.full.yml -f development/docker-compose.smoke.yml up -d --build
+```
+
+```bash
+cd scripts && yarn install
+```
+
+Then, in `scripts/`. Rate limiting is on, so a script run soon after another may say it is waiting and pause for up to a minute.
+
+1. **One command, whole flow.** Sign-up, shipment, checkout, webhook and refund through the real services:
+   ```bash
+   yarn smoke
+   ```
+2. **Concurrency.** 50 paid checkouts for the last unit; exactly one becomes an order:
+   ```bash
+   node load/race-last-unit.js
+   ```
+3. **Retry.** The same `POST /order/confirm` sent twice with `curl` gives one order:
+   ```bash
+   yarn demo:retry
+   ```
+4. **Failure.** order-service is killed after the order commits and before its event is published; after a restart the event is applied once:
+   ```bash
+   ./demo/kill-order-service-mid-checkout.sh
+   ```
+5. **Ledger.** For every candy, the stock ledger adds up to the count on hand:
+   ```bash
+   yarn verify-ledger
+   ```
+6. **Cache.** Database reads under simultaneous misses, and freshness after a price change:
+   ```bash
+   yarn bench:cache
+   ```
+7. **Load.** Needs [k6](https://k6.io), and rate limiting switched off first: see [how to run the load tests](./docs/results/README.md#running-the-load-tests). Then, from the repository root:
+   ```bash
+   k6 run scripts/load/checkout.js
+   ```
 
 ## 🏗️ System Architecture
 
