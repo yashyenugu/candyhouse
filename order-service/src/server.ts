@@ -17,11 +17,8 @@ import mongoose from 'mongoose';
 import { Lifecycle } from './lib/lifecycle';
 import { HealthRoute } from './routes/health.route';
 
-import { captureConsole } from './lib/logger';
 import { startMetricsServer } from './lib/metrics';
 import { handlingMessage } from './lib/messaging';
-
-captureConsole();
 
 const start = async () => {
   ValidateEnv();

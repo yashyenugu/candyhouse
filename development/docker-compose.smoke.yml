@@ -1,0 +1,23 @@
+# Adds a stand-in Stripe API to the full stack, for the smoke test and the demo scripts:
+#
+#   docker compose -f development/docker-compose.full.yml -f development/docker-compose.smoke.yml up -d --build
+#   cd scripts && yarn install && yarn smoke
+#
+# The keys below are meaningless outside this stand-in. Never use this file for a real deployment.
+services:
+  fake-stripe:
+    image: node:20-alpine
+    container_name: candyhouse-fake-stripe-dev
+    command: ["node", "/app/fake-stripe.js"]
+    volumes:
+      - ./smoke:/app:ro
+    ports:
+      - "12111:12111"
+    networks:
+      - candyhouse-dev
+
+  order-service:
+    environment:
+      STRIPE_SECRET_KEY: sk_test_smoke_local_only
+      STRIPE_WEBHOOK_SECRET: whsec_smoke_local_only
+      STRIPE_API_BASE: http://fake-stripe:12111

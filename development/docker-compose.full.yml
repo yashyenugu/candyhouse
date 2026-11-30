@@ -38,6 +38,12 @@ services:
     <<: *service-defaults
     build: ../user-service
     container_name: candyhouse-user-service-dev
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:4000/readyz', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
     ports:
       - "4000:4000"
     depends_on:
@@ -61,6 +67,12 @@ services:
       <<: *service-deps
       redis:
         condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:4001/readyz', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
     ports:
       - "4001:4001"
     environment:
@@ -85,6 +97,12 @@ services:
     <<: *service-defaults
     build: ../order-service
     container_name: candyhouse-order-service-dev
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:4002/readyz', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
     ports:
       - "4002:4002"
     depends_on:
@@ -116,6 +134,11 @@ services:
     container_name: candyhouse-store-ui-dev
     networks:
       - candyhouse-dev
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     ports:
       - "${UI_PORT:-3000}:3000"
     environment:

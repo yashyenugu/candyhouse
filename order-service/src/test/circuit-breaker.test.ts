@@ -60,6 +60,25 @@ describe('Stripe calls', () => {
   });
 });
 
+describe('STRIPE_API_BASE', () => {
+  const clientOptions = async (key: string) => {
+    process.env.STRIPE_SECRET_KEY = key;
+    process.env.STRIPE_API_BASE = 'http://fake-stripe:12111';
+    mockRetrieve.mockResolvedValue({});
+    await retrieve();
+    delete process.env.STRIPE_API_BASE;
+    return mockConstruct.mock.calls[0][1];
+  };
+
+  it('redirects calls made with a test key', async () => {
+    expect(await clientOptions('sk_test_x')).toMatchObject({ protocol: 'http', host: 'fake-stripe', port: '12111' });
+  });
+
+  it('is ignored with a live key', async () => {
+    expect(await clientOptions('sk_live_x')).not.toHaveProperty('host');
+  });
+});
+
 describe('CircuitBreaker', () => {
   const breaker = () => new CircuitBreaker({ failureThreshold: 2, resetMs: 1000 });
   const fail = () => Promise.reject(new Error('down'));

@@ -16,4 +16,5 @@ EXPOSE 5000
 
 # Cmd script
 # "exec" makes node the main process, so it receives SIGTERM and can shut down cleanly.
-CMD ["sh", "-c", "yarn build && exec node dist/server.js"]
+# Build output is shown only if the build fails, so a running container logs nothing but JSON.
+CMD ["sh", "-c", "yarn -s build > /tmp/build.log 2>&1 || { cat /tmp/build.log; exit 1; }; exec node dist/server.js"]
