@@ -193,7 +193,11 @@ export const useSignedUrlQuery = () => {
   const { refetch } = useQuery<signedUrlQueryResponse>({
     queryKey: ["SignedUrl"],
     queryFn: async () => {
-      return (await axios.get("/image")).data;
+      const authToken = localStorage.getItem("auth.token");
+      const response = await axios.get("/image", {
+        headers: { Authorization: `Bearer ${authToken || ""}` },
+      });
+      return response.data;
     },
     enabled: false,
   });
