@@ -21,6 +21,7 @@ import { NextPageWithLayout } from "@/pages/_app";
 import Seo from "@/components/shared/seo";
 import Sparkline from "@/components/sparkline";
 import { useVendorSalesQuery } from "@/api/sales";
+import { formatPrice } from "@/utils/format-price";
 
 const VendorSales: NextPageWithLayout = () => {
   const [from, setFrom] = useState("");
@@ -79,7 +80,7 @@ const VendorSales: NextPageWithLayout = () => {
                   <Tr key={row.candy}>
                     <Td textTransform="capitalize">{row.name}</Td>
                     <Td isNumeric>{row.unitsSold}</Td>
-                    <Td isNumeric>${row.revenue.toFixed(2)}</Td>
+                    <Td isNumeric>{formatPrice(row.revenue)}</Td>
                     <Td isNumeric>{row.onHand}</Td>
                     <Td>
                       <Sparkline

@@ -31,6 +31,7 @@ import {
 } from "@/api/candy";
 import Seo from "@/components/shared/seo";
 import InventoryOnHand from "@/components/inventory-on-hand";
+import { formatPrice } from "@/utils/format-price";
 
 const Candy: NextPageWithLayout = () => {
   const router = useRouter();
@@ -148,7 +149,7 @@ const Candy: NextPageWithLayout = () => {
                         <Text>Name: {candy.name}</Text>
                         <Text>Description: {candy.description}</Text>
                         <InventoryOnHand count={candy.displayStock} />
-                        <Text>Price: {candy.price}</Text>
+                        <Text>Price: {formatPrice(candy.price)}</Text>
 
                         {/* <Image
                             src={candy.photo.url || ""}

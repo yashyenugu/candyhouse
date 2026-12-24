@@ -13,6 +13,7 @@ import Image from "next/image";
 import NextLink from "next/link";
 import { Candy } from "@/api/candy/types";
 import InventoryOnHand from "@/components/inventory-on-hand";
+import { formatPrice } from "@/utils/format-price";
 
 interface CandyCardProps {
   candy: Candy;
@@ -54,7 +55,7 @@ const VendorCandyCard: React.FC<CandyCardProps> = ({ candy }) => {
             </Box>
             <Box>
               <Text mt={4} fontWeight={"medium"}>
-                $ {candy.price}
+                {formatPrice(candy.price)}
               </Text>
               <InventoryOnHand count={candy.displayStock} />
             </Box>

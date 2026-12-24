@@ -11,6 +11,7 @@ import {
   GridItem,
 } from "@chakra-ui/react";
 import Image from "next/image";
+import { formatPrice } from "@/utils/format-price";
 
 interface CartItemProps {
   candy: CartCandy;
@@ -31,7 +32,7 @@ const CartItem: React.FC<CartItemProps> = ({ candy }) => {
             {candy.name}
           </Text>
           <Text fontWeight="semibold" fontSize="sm">
-            ${candy.price}
+            {formatPrice(candy.price)}
           </Text>
         </VStack>
       </GridItem>

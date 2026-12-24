@@ -37,6 +37,7 @@ import { loadStripe } from '@stripe/stripe-js';
 import { Elements, CardNumberElement, CardExpiryElement, CardCvcElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { clearCart } from "@/store/modules/cart";
 import { useRouter } from "next/router";
+import { formatPrice } from "@/utils/format-price";
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
 
@@ -316,7 +317,7 @@ const Cart: NextPageWithLayout = () => {
                   mt={4}
                   isDisabled={!stripe || loading}
                 >
-                  Pay ${cartPrice.toFixed(2)}
+                  Pay {formatPrice(cartPrice)}
                 </Button>
 
                 {/* Powered by Stripe */}
@@ -392,7 +393,7 @@ const Cart: NextPageWithLayout = () => {
                       Total
                     </Text>
                     <Text fontSize="xl" fontWeight="bold" color="pink.500">
-                      ${cartPrice.toFixed(2)}
+                      {formatPrice(cartPrice)}
                     </Text>
                   </Flex>
 

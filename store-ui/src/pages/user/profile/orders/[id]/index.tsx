@@ -28,6 +28,7 @@ import { ORDER_RQ } from "@/utils/types/react-query";
 import Seo from "@/components/shared/seo";
 import { OrderSteps } from "@/components/order-status";
 import { normalizeStatus, Status } from "@/utils/types/orders";
+import { formatPrice } from "@/utils/format-price";
 
 const Order: NextPageWithLayout = () => {
   const router = useRouter();
@@ -80,7 +81,7 @@ const Order: NextPageWithLayout = () => {
                   <OrderSteps status={order.status} />
                 </Box>
                 <Text>Address: {order.address}</Text>
-                <Text>Price: ${order.price}</Text>
+                <Text>Price: {formatPrice(order.price)}</Text>
                 <Text>Payment: {order.paymentId}</Text>
               </Box>
               <Divider />

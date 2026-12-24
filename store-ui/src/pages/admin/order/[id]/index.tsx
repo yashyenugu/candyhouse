@@ -18,6 +18,7 @@ import { ADMIN_ACTIONS, normalizeStatus, Status } from "@/utils/types/orders";
 import { useOrderByIdQuery, useOrderStatusMutation } from "@/api/order";
 import { OrderSteps } from "@/components/order-status";
 import Seo from "@/components/shared/seo";
+import { formatPrice } from "@/utils/format-price";
 
 const Order: NextPageWithLayout = () => {
   const router = useRouter();
@@ -53,7 +54,7 @@ const Order: NextPageWithLayout = () => {
                   <OrderSteps status={order.status} />
                 </Box>
                 <Text>Address: {order.address}</Text>
-                <Text>Price: ${order.price}</Text>
+                <Text>Price: {formatPrice(order.price)}</Text>
                 <Text>Payment: {order.paymentId}</Text>
                 <HStack mt={3}>
                   {ADMIN_ACTIONS[normalizeStatus(order.status)].map(

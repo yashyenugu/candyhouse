@@ -33,6 +33,7 @@ import TextareaControl from "@/components/ui/textarea-control";
 
 import { useCandyByIdQuery } from "@/api/candy";
 import Seo from "@/components/shared/seo";
+import { formatPrice } from "@/utils/format-price";
 
 const Candy: NextPageWithLayout = () => {
   const router = useRouter();
@@ -134,7 +135,7 @@ const Candy: NextPageWithLayout = () => {
                         {candy.displayStock < 1 ? "Out of stock" : "Add to Cart"}
                       </Button>
                     )}
-                    <Text fontWeight="bold">${candy.price}</Text>
+                    <Text fontWeight="bold">{formatPrice(candy.price)}</Text>
                   </Flex>
                 </VStack>
               </GridItem>
