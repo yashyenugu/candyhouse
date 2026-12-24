@@ -74,7 +74,12 @@ export class CandyController {
         return next(new HttpException(403, 'Unauthorized'));
       }
 
-      const candy = await CandyModel.findByIdAndUpdate(id, { name, price, description, photo }, { new: true }).select('+photo.publicId');
+      // Reads leave publicId out, so an edit that keeps its picture sends the url back alone. Writing that
+      // would erase the stored publicId.
+      const newPhoto = photo?.url && (photo.publicId || photo.url !== foundCandy.photo.url) ? photo : undefined;
+      const changes = { name, price, description, ...(newPhoto && { photo: newPhoto }) };
+
+      const candy = await CandyModel.findByIdAndUpdate(id, changes, { new: true }).select('+photo.publicId');
       if (!candy) {
         return next(new HttpException(404, 'Candy does not exist'));
       }
