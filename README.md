@@ -23,7 +23,7 @@ Measured on one laptop (Apple M5 Pro, 18 cores) running the whole stack, with a 
 | Checkout, 50 virtual customers | 34 orders/s, confirm p95 50 ms, 0% failed |
 | Stock in the store during that checkout load | 2.4 s behind at p50, 2.8 s at p95 (was 17 s and 32 s before the outbox relay was fixed) |
 
-**Architecture:** [diagram](./screenshots/Architecture.png) · [decision records](./docs/decisions) · conventions and service boundaries in [AGENTS.md](./AGENTS.md)
+**Architecture:** [diagram](#️-system-architecture) · [decision records](./docs/decisions) · conventions and service boundaries in [AGENTS.md](./AGENTS.md)
 
 ## ✅ Proof you can run yourself
 
@@ -70,9 +70,37 @@ Then, in `scripts/`. Rate limiting is on, so a script run soon after another may
 
 ## 🏗️ System Architecture
 
-![CandyHouse Architecture](./screenshots/Architecture.png)
+```mermaid
+flowchart TD
+  UI["store-ui<br/>Next.js"]
+  US["user-service<br/>accounts, sign-in"]
+  PS["product-service<br/>catalog, copy of stock"]
+  OS["order-service<br/>stock, orders, payments"]
+  K{{"Kafka"}}
+  R[("Redis")]
+  ST["Stripe"]
+  CL["Cloudinary"]
 
-*Microservices communicating over Kafka, with Redis and Kubernetes. The diagram predates the move of stock into order-service.*
+  UI -->|HTTP| US
+  UI -->|HTTP| PS
+  UI -->|HTTP| OS
+
+  US --- UDB[("users DB")]
+  PS --- PDB[("products DB")]
+  OS --- ODB[("orders DB<br/>stock ledger, outbox")]
+
+  US -->|user| K
+  PS -->|candy| K
+  OS -->|inventory.changed| K
+  K -->|user, inventory.changed| PS
+  K -->|user, candy| OS
+
+  PS ---|product cache| R
+  US ---|rate limits| R
+  OS ---|rate limits| R
+  OS <-->|payments, webhooks| ST
+  UI -->|photo upload| CL
+```
 
 ### 🚢 Kubernetes Cluster Overview
 
