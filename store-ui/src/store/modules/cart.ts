@@ -136,7 +136,7 @@ export const appSlice = createSlice({
 
       state.items = cart.items || [];
       // Recomputed rather than read, so a total saved by an older version is corrected.
-      state.price = totalOf(cart.items || []);
+      state.price = totalOf((cart.items || []) as CartCandy[]);
       state.value = cart.value || 0;
     },
   },
