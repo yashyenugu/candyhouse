@@ -32,12 +32,21 @@ const useImageUpload = () => {
     setImageUrl(imageUrl);
   };
 
+  // Forget the picked file, e.g. once it has been saved.
+  const reset = React.useCallback(() => {
+    setError(null);
+    setImageFile(undefined);
+    setImageDataURI(undefined);
+    setImageUrl(undefined);
+  }, []);
+
   return {
     error,
     imagefile,
     imageUrl,
     uploadFile,
     imageDataURI,
+    reset,
   };
 };
 
