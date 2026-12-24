@@ -8,26 +8,36 @@ import { NextPageWithLayout } from "@/pages/_app";
 import { fakeCandy } from "@/utils/fake";
 import {
   Box,
+  Button,
   Center,
   GridItem,
   SimpleGrid,
   Skeleton,
+  Text,
+  VStack,
 } from "@chakra-ui/react";
+import NextLink from "next/link";
 
 const VendorDashboard: NextPageWithLayout = () => {
   const { page, cursor, handleNextPage, handlePrevPage } = usePagination();
 
   const { data, isLoading } = usePaginatedCandyQueryVendor(cursor);
 
-  if (isLoading) {
-    return <></>;
-  }
+  const hasNoCandies = page === 1 && data?.items.length === 0;
 
   return (
     <>
       <Seo title="Vendor Dashboard" />
       <Box>
         <Box maxWidth="3xl" margin="0 auto" px={5}>
+          {hasNoCandies && (
+            <VStack py={16} spacing={4}>
+              <Text>You have no candies yet</Text>
+              <Button as={NextLink} href="/vendor/create" colorScheme="pink">
+                Add a candy
+              </Button>
+            </VStack>
+          )}
           <SimpleGrid
             columns={{ sm: 2, md: 3 }}
             spacing={{ base: 3, md: 4, lg: 4 }}
@@ -47,7 +57,7 @@ const VendorDashboard: NextPageWithLayout = () => {
                 </GridItem>
               ))}
           </SimpleGrid>
-          {data && (
+          {data && !hasNoCandies && (
             <Center my={4}>
               <Pagination
                 page={page}

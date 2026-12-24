@@ -245,7 +245,7 @@ const Cart: NextPageWithLayout = () => {
                   </Box>
                 </Box>
 
-                {/* Expiry, CVC, and ZIP */}
+                {/* Expiry and CVC */}
                 <HStack spacing={4}>
                   <Box flex={1}>
                     <Text fontSize="sm" fontWeight="medium" mb={2} color="gray.700">
@@ -275,33 +275,6 @@ const Cart: NextPageWithLayout = () => {
                       _focus={{ borderColor: "blue.500", boxShadow: "0 0 0 1px blue.500" }}
                     >
                       <CardCvcElement options={cardElementOptions} />
-                    </Box>
-                  </Box>
-                  <Box flex={1}>
-                    <Text fontSize="sm" fontWeight="medium" mb={2} color="gray.700">
-                      ZIP
-                    </Text>
-                    <Box
-                      p={3}
-                      border="1px solid"
-                      borderColor="gray.300"
-                      borderRadius="md"
-                      bg="white"
-                      _focus={{ borderColor: "blue.500", boxShadow: "0 0 0 1px blue.500" }}
-                    >
-                      <input
-                        type="text"
-                        placeholder="12345"
-                        maxLength={5}
-                        style={{
-                          border: 'none',
-                          outline: 'none',
-                          width: '100%',
-                          fontSize: '16px',
-                          color: '#424770',
-                          backgroundColor: 'transparent'
-                        }}
-                      />
                     </Box>
                   </Box>
                 </HStack>

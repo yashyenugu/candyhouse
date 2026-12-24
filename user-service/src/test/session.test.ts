@@ -47,6 +47,15 @@ describe("sign in", () => {
     expect((await verify(accessToken)).status).toBe(200);
   });
 
+  it("accepts the email typed in capitals", async () => {
+    const response = await request(app)
+      .post("/users/login")
+      .send({ ...credentials, email: credentials.email.toUpperCase() });
+
+    expect(response.status).toBe(201);
+    expect(response.body.user.email).toBe(credentials.email);
+  });
+
   it("stores only a hash of the refresh token", async () => {
     const { refreshToken } = await login();
 

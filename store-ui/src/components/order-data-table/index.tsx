@@ -35,7 +35,7 @@ const OrderDataTable: React.FC<OrderDataTableProps> = ({
     <>
       <TableContainer>
         <Table variant="simple" size="xs">
-          <TableCaption>Current Orders</TableCaption>
+          <TableCaption>Orders</TableCaption>
           <Thead>
             <Tr>
               <Th>Order ID</Th>

@@ -20,7 +20,7 @@ interface CartItemProps {
 const CartItem: React.FC<CartItemProps> = ({ candy }) => {
   const dispatch = useAppDispatch();
   return (
-    <SimpleGrid columns={12} spacingX={2} px={1}>
+    <SimpleGrid w="full" columns={12} spacingX={2} px={1}>
       <GridItem colSpan={2}>
         <Box position="relative" h={{base: "40px",sm:"100px"}} w={{base: "40px",sm:"100px"}}>
           <Image src={candy.photo.url} alt={candy.name} fill />

@@ -7,7 +7,7 @@ import {
   Button,
   Container,
   Divider,
-  Flex,
+  Grid,
   Heading,
   Modal,
   ModalBody,
@@ -90,7 +90,12 @@ const Order: NextPageWithLayout = () => {
                   Items
                 </Heading>
                 {order.items.map((item) => (
-                  <Flex key={item._id} align="center" justify="space-between">
+                  <Grid
+                    key={item._id}
+                    templateColumns="1fr 120px auto"
+                    alignItems="center"
+                    gap={2}
+                  >
                     <Text textTransform="capitalize">{item.name}</Text>
                     <Text>Quantity: {item.qty}</Text>
                     <Box
@@ -100,7 +105,7 @@ const Order: NextPageWithLayout = () => {
                     >
                       <Image src={item.photo.url} alt={item.name} fill />
                     </Box>
-                  </Flex>
+                  </Grid>
                 ))}
               </Box>
               {normalizeStatus(order.status) === Status.Placed && (

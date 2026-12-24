@@ -5,7 +5,8 @@ import { User } from '@models/user.model';
 import { Photo } from '@models/photo.model';
 
 @modelOptions({ schemaOptions: { timestamps: true } })
-@index({ name: 1 }, { unique: true })
+// Names are unique whatever their case.
+@index({ name: 1 }, { name: 'name_ci_unique', unique: true, collation: { locale: 'en', strength: 2 } })
 // Match the list queries: newest first, with _id breaking ties, for the store and for one vendor.
 @index({ createdAt: -1, _id: -1 })
 @index({ vendor: 1, createdAt: -1, _id: -1 })
@@ -17,9 +18,7 @@ export class Candy {
   @prop({
     required: true,
     trim: true,
-    lowercase: true,
     type: String,
-    unique: true,
   })
   name!: string;
 
