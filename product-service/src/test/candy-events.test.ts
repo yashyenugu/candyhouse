@@ -68,6 +68,20 @@ describe('editing a candy', () => {
     expect(res.send.mock.calls[0][0].photo.publicId).toBeUndefined();
   });
 
+  it('keeps the stored photo ID when the edit sends the same photo back without it', async () => {
+    const { next } = await edit({ price: 5, photo: { url: 'u' } });
+
+    expect(next).not.toHaveBeenCalled();
+    expect((await CandyModel.findById(id).select('+photo.publicId'))?.photo).toMatchObject({ url: 'u', publicId: 'p' });
+    expect(published()[0].event.photo).toEqual({ url: 'u', publicId: 'p' });
+  });
+
+  it('replaces both the photo and its ID when a new one is uploaded', async () => {
+    await edit({ photo: { url: 'u2', publicId: 'p2' } });
+
+    expect(published()[0].event.photo).toEqual({ url: 'u2', publicId: 'p2' });
+  });
+
   it('fails when the edit cannot be announced, and sending it again announces it', async () => {
     send.mockRejectedValueOnce(new Error('kafka down'));
     const failed = await edit({ price: 5 });
