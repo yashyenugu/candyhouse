@@ -316,7 +316,7 @@ const Cart: NextPageWithLayout = () => {
                   mt={4}
                   isDisabled={!stripe || loading}
                 >
-                  Pay ${cartPrice}
+                  Pay ${cartPrice.toFixed(2)}
                 </Button>
 
                 {/* Powered by Stripe */}
@@ -392,7 +392,7 @@ const Cart: NextPageWithLayout = () => {
                       Total
                     </Text>
                     <Text fontSize="xl" fontWeight="bold" color="pink.500">
-                      ${cartPrice}
+                      ${cartPrice.toFixed(2)}
                     </Text>
                   </Flex>
 

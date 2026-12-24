@@ -13,6 +13,10 @@ const initialState: CartState = {
   value: 0,
 };
 
+// Added up in whole cents, as order-service does: adding prices as floats gives 10.700000000000001.
+const totalOf = (items: CartCandy[]): number =>
+  items.reduce((cents, item) => cents + Math.round(item.price * 100) * item.qty, 0) / 100;
+
 export const appSlice = createSlice({
   name: "cart",
   initialState,
@@ -38,11 +42,7 @@ export const appSlice = createSlice({
       }
 
       //   const cartPrice = state.price + (action.payload.candy.price as number);
-      let cartPrice = 0;
-
-      for (const item of cartArr) {
-        cartPrice += item.price * item.qty;
-      }
+      const cartPrice = totalOf(cartArr);
 
       localStorage.setItem(
         "cart",
@@ -75,11 +75,7 @@ export const appSlice = createSlice({
         }
       }
 
-      let cartPrice = 0;
-
-      for (const item of cartArr) {
-        cartPrice += item.price * item.qty;
-      }
+      const cartPrice = totalOf(cartArr);
 
       localStorage.setItem(
         "cart",
@@ -105,11 +101,7 @@ export const appSlice = createSlice({
         cartArr.splice(candyIndex, 1);
       }
 
-      let cartPrice = 0;
-
-      for (const item of cartArr) {
-        cartPrice += item.price * item.qty;
-      }
+      const cartPrice = totalOf(cartArr);
 
       const cartValue = state.value - action.payload.candy.qty;
 
@@ -143,7 +135,8 @@ export const appSlice = createSlice({
       }
 
       state.items = cart.items || [];
-      state.price = cart.price || 0;
+      // Recomputed rather than read, so a total saved by an older version is corrected.
+      state.price = totalOf(cart.items || []);
       state.value = cart.value || 0;
     },
   },
