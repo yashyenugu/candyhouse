@@ -13,6 +13,7 @@ import { healthRouter } from "./routers/health.route";
 import { metricsMiddleware, startMetricsServer } from "./lib/metrics";
 import { requestContext } from "./middleware/request-context.middleware";
 import { getRedis } from "./lib/redis";
+import { startOutboxRelay, stopOutboxRelay } from "./workers/outbox-relay";
 
 dotenv.config();
 ValidateEnv()
@@ -62,6 +63,8 @@ app.use(requestContext);
     console.log(`Listening on port ${PORT}`);
   });
   lifecycle.handleSignals(server, [
+    // Before the producer, so the row being published is finished first.
+    { name: "outbox relay", close: stopOutboxRelay },
     { name: "kafka producer", close: () => producer.disconnect() },
     { name: "mongo", close: () => mongoose.disconnect() },
     { name: "metrics", close: async () => metrics.close() },
@@ -72,6 +75,7 @@ app.use(requestContext);
   try {
     await connectDB(process.env.MONGO_URI as string);
     await producer.connect();
+    startOutboxRelay();
   } catch (err) {
     // Exit so the orchestrator restarts the service, rather than staying up and never ready.
     console.error("startup failed:", err);

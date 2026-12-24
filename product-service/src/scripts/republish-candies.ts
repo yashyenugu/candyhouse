@@ -1,9 +1,8 @@
-// Announces every candy again, so order-service's catalog catches up with edits it never heard about.
-// Safe to re-run.
+// Queues an announcement of every candy, so order-service's catalog catches up with edits it never heard
+// about. The running product-service's relay sends them. Safe to re-run.
 //
-//   MONGO_URI='<product-service mongo uri>' KAFKA_URL='<broker>' yarn ts-node -r tsconfig-paths/register src/scripts/republish-candies.ts
+//   MONGO_URI='<product-service mongo uri>' yarn ts-node -r tsconfig-paths/register src/scripts/republish-candies.ts
 import mongoose from 'mongoose';
-import { producer } from '@/lib/kafka';
 import { publishCandy } from '@/lib/candy-events';
 import CandyModel from '@/models/candy.model';
 import { UserModel } from '@/models/user.model';
@@ -29,9 +28,8 @@ const main = async () => {
   await mongoose.connect(MONGO_URI);
   try {
     const { published, skipped } = await republishCandies();
-    console.log(`Database "${mongoose.connection.name}": published ${published} candies, skipped ${skipped}.`);
+    console.log(`Database "${mongoose.connection.name}": queued ${published} candies, skipped ${skipped}.`);
   } finally {
-    await producer.disconnect();
     await mongoose.disconnect();
   }
 };

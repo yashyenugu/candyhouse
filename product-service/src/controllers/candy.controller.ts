@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
-import { Model } from 'mongoose';
+import mongoose, { ClientSession, Model } from 'mongoose';
 import CandyModel from '@/models/candy.model';
 import { z } from 'zod';
 import { candyByIdSchema, candySchema, candyUpdateSchema, paginatedCandyFetchSchema } from '@/utils/schemas/candy';
@@ -7,10 +7,31 @@ import { RequestWithUser } from '@/interfaces/auth.interface';
 import { HttpException } from '@/exceptions/HttpException';
 import { v4 as uuidv4 } from 'uuid';
 import { publishCandy } from '@/lib/candy-events';
+import { wakeOutboxRelay } from '@/workers/outbox-relay';
 import { UserModel } from '@/models/user.model';
 import { invalidateCandy, loadCandy } from '@/utils/candy-cache';
 import { NEWEST_FIRST, pageSize, paginate } from '@/utils/pagination';
 import { candyFilter } from '@/utils/candy-filter';
+
+// Runs the candy change and its outbox row as one: both commit or neither does.
+const inTransaction = async <T>(work: (session: ClientSession) => Promise<T>): Promise<T> => {
+  const session = await mongoose.startSession();
+  try {
+    let result!: T;
+    await session.withTransaction(async () => {
+      result = await work(session);
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
+};
+
+// Duplicate key on the unique name index. It becomes a 409; anything else is passed on as it is.
+const nameTaken = (error: unknown): unknown => {
+  const { code, keyPattern } = (error ?? {}) as { code?: number; keyPattern?: Record<string, unknown> };
+  return code === 11000 && keyPattern?.name ? new HttpException(409, 'A candy with this name already exists') : error;
+};
 
 export class CandyController {
   public all = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -79,19 +100,23 @@ export class CandyController {
       const newPhoto = photo?.url && (photo.publicId || photo.url !== foundCandy.photo.url) ? photo : undefined;
       const changes = { name, price, description, ...(newPhoto && { photo: newPhoto }) };
 
-      const candy = await CandyModel.findByIdAndUpdate(id, changes, { new: true }).select('+photo.publicId');
+      const candy = await inTransaction(async session => {
+        const updated = await CandyModel.findByIdAndUpdate(id, changes, { new: true, session }).select('+photo.publicId');
+        if (updated) await publishCandy(updated, req.user.appId, session);
+        return updated;
+      });
       if (!candy) {
         return next(new HttpException(404, 'Candy does not exist'));
       }
+      wakeOutboxRelay();
 
+      // Only after the commit: a read before it would cache the old candy again.
       await invalidateCandy(id).catch(error => console.error('Error invalidating candy cache:', error));
-      // A failure here fails the request: sending the same edit again announces it.
-      await publishCandy(candy, req.user.appId);
 
       const { publicId, ...shownPhoto } = candy.toObject().photo;
       res.send({ ...candy.toObject(), photo: shownPhoto });
     } catch (error) {
-      next(error);
+      next(nameTaken(error));
     }
   };
   public create = async (req: RequestWithUser, res: Response, next: NextFunction): Promise<void> => {
@@ -100,20 +125,18 @@ export class CandyController {
 
       const vendorId = req.user._id;
 
-      const candy = await CandyModel.create({
-        name,
-        price,
-        description,
-        vendor: vendorId,
-        photo,
-        appId: uuidv4(),
+      const appId = uuidv4();
+      const candy = await inTransaction(async session => {
+        // With a session, create() needs an array or the session is ignored.
+        const [created] = await CandyModel.create([{ name, price, description, vendor: vendorId, photo, appId }], { session });
+        await publishCandy(created, req.user.appId, session);
+        return created;
       });
-
-      await publishCandy(candy, req.user.appId);
+      wakeOutboxRelay();
 
       res.send(candy);
     } catch (error) {
-      next(error);
+      next(nameTaken(error));
     }
   };
 
