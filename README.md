@@ -2,7 +2,7 @@
 
 > **An e-commerce application built with microservices architecture, event-driven design, and cloud-native deployment patterns.**
 
-[![Architecture](https://img.shields.io/badge/Architecture-Microservices-blue)](#-system-architecture)
+[![Architecture](https://img.shields.io/badge/Architecture-Microservices-blue)](#️-system-architecture)
 [![Deployment](https://img.shields.io/badge/Deployment-Kubernetes-green)](#-deployment-with-helm)
 [![TypeScript](https://img.shields.io/badge/TypeScript-100%25-blue)](https://www.typescriptlang.org/)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
