@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Axios from "axios";
 import { withAuthRefresh } from "@/utils/auth";
 import { useToast } from "@chakra-ui/react";
@@ -161,7 +161,14 @@ export const useCreateCandyMutation = () => {
 };
 
 export const useUpdateCandyMutation = (id: string) => {
-  const { data, mutate, isPending } = useMutation<Candy, any, CandyData, any>({
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const { data, mutateAsync, isPending } = useMutation<
+    Candy,
+    any,
+    CandyData,
+    any
+  >({
     mutationFn: async (data) => {
       const authToken = localStorage.getItem("auth.token");
       const response = await axios.patch(`/candy/${id}`, data, {
@@ -172,21 +179,33 @@ export const useUpdateCandyMutation = (id: string) => {
 
       return response.data;
     },
-
-    //   onMutate: () => {
-
-    //   },
-    onSuccess: () => {
-      // let redirect;
+    onSuccess: async () => {
+      toast({
+        title: "Candy updated",
+        status: "success",
+        duration: 4000,
+        isClosable: true,
+      });
+      // Waited on, so the form closes onto the saved values.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: [PRODUCT_RQ.CANDY] }),
+        queryClient.invalidateQueries({ queryKey: [PRODUCT_RQ.VENDOR] }),
+      ]);
     },
-    //   onError: (error) => {
-
-    //   },
+    onError: (error) => {
+      toast({
+        title: "Could not update candy",
+        description: error?.response?.data?.message ?? "Something went wrong.",
+        status: "error",
+        duration: 5000,
+        isClosable: true,
+      });
+    },
   });
 
   return {
     data,
-    mutate,
+    mutateAsync,
     isPending,
   };
 };

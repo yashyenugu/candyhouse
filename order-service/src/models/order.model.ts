@@ -15,7 +15,6 @@ export class OrderItem {
   @prop({
     required: true,
     trim: true,
-    lowercase: true,
     type: String,
   })
   name!: string;

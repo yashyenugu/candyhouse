@@ -37,6 +37,7 @@ import { loadStripe } from '@stripe/stripe-js';
 import { Elements, CardNumberElement, CardExpiryElement, CardCvcElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { clearCart } from "@/store/modules/cart";
 import { useRouter } from "next/router";
+import { formatPrice } from "@/utils/format-price";
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY!);
 
@@ -244,7 +245,7 @@ const Cart: NextPageWithLayout = () => {
                   </Box>
                 </Box>
 
-                {/* Expiry, CVC, and ZIP */}
+                {/* Expiry and CVC */}
                 <HStack spacing={4}>
                   <Box flex={1}>
                     <Text fontSize="sm" fontWeight="medium" mb={2} color="gray.700">
@@ -276,33 +277,6 @@ const Cart: NextPageWithLayout = () => {
                       <CardCvcElement options={cardElementOptions} />
                     </Box>
                   </Box>
-                  <Box flex={1}>
-                    <Text fontSize="sm" fontWeight="medium" mb={2} color="gray.700">
-                      ZIP
-                    </Text>
-                    <Box
-                      p={3}
-                      border="1px solid"
-                      borderColor="gray.300"
-                      borderRadius="md"
-                      bg="white"
-                      _focus={{ borderColor: "blue.500", boxShadow: "0 0 0 1px blue.500" }}
-                    >
-                      <input
-                        type="text"
-                        placeholder="12345"
-                        maxLength={5}
-                        style={{
-                          border: 'none',
-                          outline: 'none',
-                          width: '100%',
-                          fontSize: '16px',
-                          color: '#424770',
-                          backgroundColor: 'transparent'
-                        }}
-                      />
-                    </Box>
-                  </Box>
                 </HStack>
 
                 {/* Pay Button */}
@@ -316,7 +290,7 @@ const Cart: NextPageWithLayout = () => {
                   mt={4}
                   isDisabled={!stripe || loading}
                 >
-                  Pay ${cartPrice.toFixed(2)}
+                  Pay {formatPrice(cartPrice)}
                 </Button>
 
                 {/* Powered by Stripe */}
@@ -392,7 +366,7 @@ const Cart: NextPageWithLayout = () => {
                       Total
                     </Text>
                     <Text fontSize="xl" fontWeight="bold" color="pink.500">
-                      ${cartPrice.toFixed(2)}
+                      {formatPrice(cartPrice)}
                     </Text>
                   </Flex>
 

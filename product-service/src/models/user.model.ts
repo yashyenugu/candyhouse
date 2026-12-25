@@ -26,7 +26,6 @@ export class User {
   @prop({
     required: [true, 'User must provide their name'],
     trim: true,
-    lowercase: true,
     type: String,
   })
   name!: string;

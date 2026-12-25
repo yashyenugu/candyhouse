@@ -13,6 +13,7 @@ import {
 import Pagination from "../shared/pagination";
 import Link from "next/link";
 import { OrderStatusBadge } from "../order-status";
+import { formatPrice } from "@/utils/format-price";
 
 interface OrderDataTableProps {
   data: any;
@@ -34,7 +35,7 @@ const OrderDataTable: React.FC<OrderDataTableProps> = ({
     <>
       <TableContainer>
         <Table variant="simple" size="xs">
-          <TableCaption>Current Orders</TableCaption>
+          <TableCaption>Orders</TableCaption>
           <Thead>
             <Tr>
               <Th>Order ID</Th>
@@ -51,7 +52,7 @@ const OrderDataTable: React.FC<OrderDataTableProps> = ({
                 <Td>
                   {format(new Date(order.createdAt as Date), "MM/dd/yyyy")}
                 </Td>
-                <Td>${order.price}</Td>
+                <Td>{formatPrice(order.price as number)}</Td>
                 <Td>
                   <OrderStatusBadge status={order.status as string} />
                 </Td>

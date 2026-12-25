@@ -12,7 +12,6 @@ export class Candy {
   @prop({
     required: true,
     trim: true,
-    lowercase: true,
     type: String,
     unique: true,
   })
