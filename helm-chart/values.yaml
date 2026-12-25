@@ -34,6 +34,9 @@ storeUI:
   
 # User Service Configuration
 userService:
+  # Per-client limits, counted in Redis.
+  rateLimit:
+    enabled: true
   name: user-service
   image:
     repository: yashyenugu/user-service
@@ -59,6 +62,9 @@ userService:
   
 # Order Service Configuration
 orderService:
+  # Per-client limits, counted in Redis.
+  rateLimit:
+    enabled: true
   name: order-service
   image:
     repository: yashyenugu/order-service
@@ -81,6 +87,8 @@ orderService:
     maxReplicas: 5
     targetCPUUtilizationPercentage: 60
   replicas: 1
+  # Point at a stand-in Stripe API. Honoured only with a test key (sk_test_...). Leave empty otherwise.
+  stripeApiBase: ""
   # Publishes pending outbox rows to Kafka.
   outboxRelay:
     intervalMs: 1000
@@ -141,32 +149,40 @@ secrets:
     name: jwt-secret
     expiresIn: "24"
 
-# Kafka Configuration
+# Kafka Configuration: one broker in KRaft mode (no Zookeeper), as in development/docker-compose.dev.yml.
 kafka:
   enabled: true
   name: candyhouse-kafka
   image:
-    repository: confluentinc/cp-kafka
-    tag: latest
+    repository: apache/kafka
+    tag: "3.8.0"
     pullPolicy: IfNotPresent
   service:
     type: ClusterIP
     port: 9092
   env:
-    KAFKA_BROKER_ID: 1
-    KAFKA_ZOOKEEPER_CONNECT: candyhouse-zookeeper:2181
-    KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
+    KAFKA_NODE_ID: "1"
+    KAFKA_PROCESS_ROLES: broker,controller
+    KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
     KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://candyhouse-kafka:9092
-    KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-    KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
-    KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+    KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+    KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+    KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+    KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+    KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+    KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+    KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
     KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    # For a topic a service creates before the topic job reaches it.
+    KAFKA_NUM_PARTITIONS: "3"
+    # Below the memory limit; the image's default heap alone would fill it.
+    KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
   resources:
     requests:
       cpu: 200m
-      memory: 512Mi
+      memory: 768Mi
     limits:
-      cpu: 500m
+      cpu: "1"
       memory: 1Gi
   topics:
     - name: user
@@ -175,34 +191,18 @@ kafka:
     - name: candy
       partitions: 3
       replicationFactor: 1
-    - name: quantity
+    - name: inventory.changed
       partitions: 3
       replicationFactor: 1
-    - name: test
+    - name: user.dlq
       partitions: 3
       replicationFactor: 1
-
-# Zookeeper Configuration
-zookeeper:
-  enabled: true
-  name: candyhouse-zookeeper
-  image:
-    repository: confluentinc/cp-zookeeper
-    tag: latest
-    pullPolicy: IfNotPresent
-  service:
-    type: ClusterIP
-    port: 2181
-  env:
-    ZOOKEEPER_CLIENT_PORT: 2181
-    ZOOKEEPER_TICK_TIME: 2000
-  resources:
-    requests:
-      cpu: 100m
-      memory: 256Mi
-    limits:
-      cpu: 250m
-      memory: 512Mi
+    - name: candy.dlq
+      partitions: 3
+      replicationFactor: 1
+    - name: inventory.changed.dlq
+      partitions: 3
+      replicationFactor: 1
 
 # Kafka UI Configuration
 kafkaUI:
@@ -218,7 +218,6 @@ kafkaUI:
   env:
     KAFKA_CLUSTERS_0_NAME: candyhouse-kafka
     KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: candyhouse-kafka:9092
-    KAFKA_CLUSTERS_0_ZOOKEEPER: candyhouse-zookeeper:2181
   resources:
     requests:
       cpu: 100m
@@ -230,6 +229,7 @@ kafkaUI:
 # Ingress configuration
 ingress:
   enabled: true
+  # Empty matches any host, for example when calling through a port-forward.
   host: "candyhouse.com"
   paths:
     userService: "/user-service(/|$)(.*)$"
@@ -238,8 +238,10 @@ ingress:
     storeUI: "/store-ui(/|$)(.*)$"
 
 # Ingress Controller configuration
+# Off by default: the cluster is expected to have an nginx ingress controller already
+# (on minikube: `minikube addons enable ingress`).
 ingressController:
-  enabled: true
+  enabled: false
   replicaCount: 1
   image:
     repository: k8s.gcr.io/ingress-nginx/controller
@@ -355,6 +357,8 @@ kibana:
 
 # Redis configuration for Bitnami Redis with Sentinel and Replication
 redis:
+  # Set to false to run without the bundled Redis, and point redisConnection at another one.
+  deploy: true
   # in memory only
   configMap: |
     save ""
@@ -372,11 +376,9 @@ redis:
     masterSet: mymaster     # The name of the Redis master set
     replicas: 2             # Number of replica nodes
     quorum: 2               # Minimum number of Sentinels that need to agree for failover
-    sentinels:
-      - "10.0.0.1"        # Example Sentinel 1
-      - "10.0.0.2"        # Example Sentinel 2
   auth:
     enabled: true           # Enable Redis authentication
+    sentinel: false         # The services send a password to Redis, not to the Sentinels
     password: "your-redis-password"  # Set the password for Redis instance
   resources:
     limits:
@@ -386,6 +388,18 @@ redis:
       cpu: "500m"
       memory: "64Mi"      # Set memory request to 64MB for each Redis instance
 
+
+# How the services reach Redis. The defaults suit the bundled chart above.
+redisConnection:
+  sentinel: true
+  # Sentinel host names. Empty means the bundled chart's two nodes.
+  sentinels: []
+  masterName: mymaster
+  # Used when sentinel is false.
+  host: ""
+  port: 6379
+  # Empty means redis.auth.password.
+  password: ""
 
 # Metrics are always served by the services on port 9464. Enabling this adds ServiceMonitor, alert rule
 # and dashboard objects for kube-prometheus-stack, which must be installed first (it provides the CRDs).

@@ -135,7 +135,7 @@ flowchart TD
 | **🎨 Frontend** | Next.js, Chakra UI, React Query | The store, vendor and admin pages |
 | **🌐 Ingress** | NGINX Ingress Controller | Routing in Kubernetes |
 | **⚙️ Services** | Node.js, TypeScript, Express | REST APIs, health and readiness checks |
-| **📡 Messaging** | Apache Kafka (KRaft locally, Zookeeper in the Helm chart) | Events between services |
+| **📡 Messaging** | Apache Kafka (KRaft) | Events between services |
 | **💾 Redis** | Sentinel in Kubernetes, single instance locally | Product cache and rate limiting |
 | **🗄️ Database** | MongoDB, one database per service | the three services need a replica set for transactions |
 | **💳 Payments** | Stripe | PaymentIntents, webhooks, refunds |
@@ -243,7 +243,9 @@ Grafana is at http://localhost:3002, Prometheus at http://localhost:9090 and Jae
 
 ## 🚀 Deployment with Helm
 
-The chart in [helm-chart](./helm-chart) deploys the services, Kafka, Redis, ingress and an ELK stack. It does **not** deploy MongoDB or create Secrets, and it has not been deployed since the changes described in the decision records.
+The chart in [helm-chart](./helm-chart) deploys the services, Kafka (KRaft), Redis, ingress rules and, optionally, an ELK stack. It does **not** deploy MongoDB or create Secrets.
+
+To try it on a laptop, [development/k8s](./development/k8s) has a single command that sets up a local minikube cluster with a test MongoDB, Redis, stand-in Stripe and made-up Secrets. That setup passes the smoke test. The bundled Redis chart's image tags are no longer published under `bitnami/` on Docker Hub: override them, or set `redis.deploy=false` and point `redisConnection` at your own Redis. With the `bitnamilegacy/` copies of those images (no longer updated) the three backend services reached ready through Sentinel; the steps below have not been run end to end.
 
 ```bash
 brew install minikube kubectl helm

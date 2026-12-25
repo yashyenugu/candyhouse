@@ -1,0 +1,50 @@
+# Test-only settings for the local minikube cluster "candyhouse-scale". Install with
+# development/k8s/up.sh, which also creates MongoDB, Redis, a stand-in Stripe and made-up Secrets.
+# Every value here is meaningless outside that cluster. Never use this file for a real deployment.
+
+# The images up.sh builds and loads. Never pulled, so the published images cannot slip in.
+userService:
+  image: &local-image
+    tag: scale-test
+    pullPolicy: Never
+  # All load comes from one address.
+  rateLimit:
+    enabled: false
+  # The autoscaler measures CPU against the request, so request and limit are equal.
+  resources: &backend-resources
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+orderService:
+  image: *local-image
+  rateLimit:
+    enabled: false
+  resources: *backend-resources
+  stripeApiBase: http://fake-stripe:12111
+
+productService:
+  image: *local-image
+  resources: *backend-resources
+
+# Its service addresses point at localhost, so it cannot work inside the cluster.
+storeUI:
+  replicas: 0
+
+kafkaUI:
+  enabled: false
+
+# Matches any host, so calls through a port-forward work.
+ingress:
+  host: ""
+
+redis:
+  deploy: false
+
+redisConnection:
+  sentinel: false
+  host: candyhouse-redis
+  password: scale-test-redis-password
