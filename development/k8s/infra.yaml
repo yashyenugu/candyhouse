@@ -1,0 +1,152 @@
+# Test-only MongoDB, Redis and stand-in Stripe for the local minikube cluster. No data is kept when a
+# pod restarts. fake-stripe's code comes from development/smoke/fake-stripe.js (see up.sh).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: candyhouse-mongodb
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: candyhouse-mongodb
+  template:
+    metadata:
+      labels:
+        app: candyhouse-mongodb
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: mongodb
+          image: mongo:5.0-focal
+          args: ["--replSet", "rs0", "--bind_ip_all"]
+          ports:
+            - containerPort: 27017
+          # Starts the single-node replica set, and is ready only once it is primary. Its member is
+          # "localhost", so clients connect with directConnection=true, as under Docker Compose.
+          readinessProbe:
+            exec:
+              command:
+                - mongosh
+                - --quiet
+                - --eval
+                - >-
+                  try { if (rs.status().myState !== 1) quit(1) }
+                  catch (e) { rs.initiate({_id: 'rs0', members: [{_id: 0, host: 'localhost:27017'}]}); quit(1) }
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 12
+          resources:
+            requests:
+              cpu: "1"
+              memory: 1Gi
+            limits:
+              cpu: "4"
+              memory: 3Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: candyhouse-mongodb
+spec:
+  selector:
+    app: candyhouse-mongodb
+  ports:
+    - port: 27017
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: candyhouse-redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: candyhouse-redis
+  template:
+    metadata:
+      labels:
+        app: candyhouse-redis
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["--requirepass", "scale-test-redis-password", "--save", "", "--appendonly", "no"]
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            tcpSocket:
+              port: 6379
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: candyhouse-redis
+spec:
+  selector:
+    app: candyhouse-redis
+  ports:
+    - port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fake-stripe
+spec:
+  # It keeps payments in memory, so there can be only one.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: fake-stripe
+  template:
+    metadata:
+      labels:
+        app: fake-stripe
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: fake-stripe
+          image: node:20-alpine
+          command: ["node", "/app/fake-stripe.js"]
+          ports:
+            - containerPort: 12111
+          readinessProbe:
+            tcpSocket:
+              port: 12111
+            periodSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: code
+              mountPath: /app
+      volumes:
+        - name: code
+          configMap:
+            name: fake-stripe
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fake-stripe
+spec:
+  selector:
+    app: fake-stripe
+  ports:
+    - port: 12111
