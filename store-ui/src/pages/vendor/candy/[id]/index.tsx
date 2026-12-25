@@ -9,6 +9,7 @@ import {
   Heading,
   Stack,
   Input,
+  useToast,
 } from "@chakra-ui/react";
 import { useRouter } from "next/router";
 import Image from "next/image";
@@ -31,21 +32,61 @@ import {
 } from "@/api/candy";
 import Seo from "@/components/shared/seo";
 import InventoryOnHand from "@/components/inventory-on-hand";
+import { formatPrice } from "@/utils/format-price";
 
 const Candy: NextPageWithLayout = () => {
   const router = useRouter();
 
-  const { mutate } = useUpdateCandyMutation(router.query.id as string);
+  const { mutateAsync } = useUpdateCandyMutation(router.query.id as string);
 
   const { data: candy } = useCandyByIdQuery(router.query.id as string | undefined);
 
   const imageRef = React.useRef<any>();
-  const { imageDataURI, imageUrl, uploadFile } = useImageUpload();
+  const { imageDataURI, imageUrl, uploadFile, reset: resetImage } =
+    useImageUpload();
 
   const [editMode, setEditMode] = useState(false);
   const [imageChanged, setImageChanged] = useState(false);
 
   const { refetch } = useSignedUrlQuery();
+  const toast = useToast();
+
+  // Uploads the picked image to Cloudinary. Resolves to nothing, after saying why, if it could not.
+  const uploadPhoto = async (image: string) => {
+    try {
+      // A failed refetch still carries the last signature, so check isError too.
+      const { data: signed, isError } = await refetch();
+      if (isError || !signed?.url) throw new Error("No signed upload URL");
+
+      const formData = new FormData();
+      formData.append("file", image);
+      formData.append("signature", signed.signature);
+      formData.append("api_key", signed.api_key);
+      formData.append("timestamp", `${signed.timestamp}`);
+      formData.append("folder", `candies`);
+
+      const response = await fetch(signed.url, {
+        method: "POST",
+        body: formData,
+      });
+      if (!response.ok) throw new Error("Image upload failed");
+
+      const uploaded = (await response.json()) as {
+        public_id: string;
+        secure_url: string;
+      };
+      return { publicId: uploaded.public_id, url: uploaded.secure_url };
+    } catch {
+      toast({
+        title: "Could not upload the photo",
+        description: "Your changes were not saved. Please try again.",
+        status: "error",
+        duration: 5000,
+        isClosable: true,
+      });
+      return undefined;
+    }
+  };
 
   if (candy)
     return (
@@ -75,51 +116,32 @@ const Candy: NextPageWithLayout = () => {
               <Formik
                 initialValues={candy}
                 //validationSchema={toFormikValidationSchema(candySchema)}
+                // Not while editing: a stock change would overwrite what is being typed.
+                enableReinitialize={!editMode}
                 onSubmit={async (values) => {
+                  let { photo } = values;
                   if (imageDataURI) {
-                    const formData = new FormData();
+                    const uploaded = await uploadPhoto(imageDataURI);
+                    if (!uploaded) return;
+                    photo = uploaded;
+                  }
 
-                    const { data: rData } = await refetch();
-
-                    if (!rData) {
-                      return;
-                    }
-
-                    formData.append("file", imageDataURI);
-                    formData.append("signature", rData.signature);
-                    formData.append("api_key", rData.api_key);
-                    formData.append("timestamp", `${rData.timestamp}`);
-                    formData.append("folder", `candies`);
-                    console.log("appended fd");
-
-                    const imgRes = await fetch(`${rData.url}`, {
-                      method: "POST",
-                      body: formData,
-                    });
-
-                    console.log("got imgres");
-
-                    await imgRes.json().then((d) => {
-                      const photo = {
-                        publicId: d.public_id,
-                        url: d.secure_url,
-                      };
-                      console.log("mutating with d as ", d);
-                      mutate({
-                        ...values,
-                        price: Number(values.price),
-                        photo,
-                      });
-                    });
-                  } else {
-                    mutate({
+                  try {
+                    await mutateAsync({
                       ...values,
                       price: Number(values.price),
+                      photo,
                     });
+                  } catch {
+                    // The mutation shows the error. Stay in edit mode with the typed values.
+                    return;
                   }
+                  setEditMode(false);
+                  setImageChanged(false);
+                  resetImage();
                 }}
               >
-                {({ isSubmitting, isValid, dirty }) => (
+                {({ isSubmitting, isValid, dirty, resetForm }) => (
                   <Form>
                     {editMode ? (
                       <>
@@ -148,7 +170,7 @@ const Candy: NextPageWithLayout = () => {
                         <Text>Name: {candy.name}</Text>
                         <Text>Description: {candy.description}</Text>
                         <InventoryOnHand count={candy.displayStock} />
-                        <Text>Price: {candy.price}</Text>
+                        <Text>Price: {formatPrice(candy.price)}</Text>
 
                         {/* <Image
                             src={candy.photo.url || ""}
@@ -205,7 +227,12 @@ const Candy: NextPageWithLayout = () => {
                           Save
                         </Button>
                         <Button
-                          onClick={() => setEditMode(false)}
+                          onClick={() => {
+                            resetForm();
+                            setImageChanged(false);
+                            resetImage();
+                            setEditMode(false);
+                          }}
                           colorScheme="pink"
                           w="full"
                         >

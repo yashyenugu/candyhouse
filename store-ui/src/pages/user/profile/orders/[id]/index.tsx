@@ -7,7 +7,7 @@ import {
   Button,
   Container,
   Divider,
-  Flex,
+  Grid,
   Heading,
   Modal,
   ModalBody,
@@ -28,6 +28,7 @@ import { ORDER_RQ } from "@/utils/types/react-query";
 import Seo from "@/components/shared/seo";
 import { OrderSteps } from "@/components/order-status";
 import { normalizeStatus, Status } from "@/utils/types/orders";
+import { formatPrice } from "@/utils/format-price";
 
 const Order: NextPageWithLayout = () => {
   const router = useRouter();
@@ -80,7 +81,7 @@ const Order: NextPageWithLayout = () => {
                   <OrderSteps status={order.status} />
                 </Box>
                 <Text>Address: {order.address}</Text>
-                <Text>Price: ${order.price}</Text>
+                <Text>Price: {formatPrice(order.price)}</Text>
                 <Text>Payment: {order.paymentId}</Text>
               </Box>
               <Divider />
@@ -89,7 +90,12 @@ const Order: NextPageWithLayout = () => {
                   Items
                 </Heading>
                 {order.items.map((item) => (
-                  <Flex key={item._id} align="center" justify="space-between">
+                  <Grid
+                    key={item._id}
+                    templateColumns="1fr 120px auto"
+                    alignItems="center"
+                    gap={2}
+                  >
                     <Text textTransform="capitalize">{item.name}</Text>
                     <Text>Quantity: {item.qty}</Text>
                     <Box
@@ -99,7 +105,7 @@ const Order: NextPageWithLayout = () => {
                     >
                       <Image src={item.photo.url} alt={item.name} fill />
                     </Box>
-                  </Flex>
+                  </Grid>
                 ))}
               </Box>
               {normalizeStatus(order.status) === Status.Placed && (

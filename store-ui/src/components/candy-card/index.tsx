@@ -17,6 +17,7 @@ import { addCandyToCart, removeCandyFromCart } from "@/store/modules/cart";
 import Image from "next/image";
 import NextLink from "next/link";
 import { Candy } from "@/api/candy/types";
+import { formatPrice } from "@/utils/format-price";
 
 interface CandyCardProps {
   candy: Candy;
@@ -63,7 +64,7 @@ const CandyCard: React.FC<CandyCardProps> = ({ candy }) => {
             </Box>
             <Box>
               <Text mb={2} mt={4} fontWeight={"medium"}>
-                $ {candy.price}
+                {formatPrice(candy.price)}
               </Text>
               <HStack w="full" spacing={4} justifyContent="center">
                 {cartCandy ? (
