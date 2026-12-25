@@ -5,8 +5,8 @@ import * as dotenv from "dotenv";
 import mongoose from "mongoose";
 import { v4 as uuidv4 } from "uuid";
 import { z } from "zod";
-import { producer } from "../lib/kafka";
 import { connectDB } from "../lib/mongoose";
+import { OutboxModel, addUserEvent } from "../models/outbox.model";
 import { UserModel } from "../models/user.model";
 import { registerInputSchema } from "../utils/schemas/user";
 import { Role } from "../utils/types/user";
@@ -35,27 +35,21 @@ export async function seedAdmin(env: Record<string, string | undefined>) {
     return "exists";
   }
 
-  // Connect before writing, so an unreachable broker leaves nothing behind.
-  await producer.connect();
+  // Outside the transaction: a new database has no collections or unique indexes yet.
+  await Promise.all([UserModel.init(), OutboxModel.init()]);
 
-  const user = await UserModel.create({
-    name,
-    email,
-    password,
-    role: Role.Admin,
-    appId: uuidv4(),
-  });
-
+  // The admin and the event announcing it commit together. The running user-service's relay sends it.
+  const session = await mongoose.startSession();
   try {
-    await producer.send({
-      topic: "user",
-      messages: [{ value: JSON.stringify(user), key: user.appId }],
+    await session.withTransaction(async () => {
+      const [user] = await UserModel.create(
+        [{ name, email, password, role: Role.Admin, appId: uuidv4() }],
+        { session }
+      );
+      await addUserEvent(user, session);
     });
-  } catch (err) {
-    // A re-run skips existing users, so keeping this one would mean the other
-    // services never learn about it. Remove it so the re-run starts clean.
-    await UserModel.deleteOne({ appId: user.appId });
-    throw err;
+  } finally {
+    await session.endSession();
   }
 
   console.log("Admin user created.");
@@ -74,7 +68,6 @@ async function main() {
   try {
     await seedAdmin(process.env);
   } finally {
-    await producer.disconnect();
     await mongoose.disconnect();
   }
 }

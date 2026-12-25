@@ -5,8 +5,10 @@ import { CandyController } from '@/controllers/candy.controller';
 import { RequestWithUser } from '@/interfaces/auth.interface';
 import { producer } from '@/lib/kafka';
 import CandyModel from '@/models/candy.model';
+import OutboxModel from '@/models/outbox.model';
 import { UserModel } from '@/models/user.model';
 import { republishCandies } from '@/scripts/republish-candies';
+import { relayPendingRows } from '@/workers/outbox-relay';
 import { fakeRedis } from './helpers/fake-redis';
 
 jest.mock('ioredis', () => ({ __esModule: true, default: require('./helpers/fake-redis').FakeRedisClient }));
@@ -18,6 +20,12 @@ const vendorId = new mongoose.Types.ObjectId();
 let replset: MongoMemoryReplSet;
 let id: string;
 
+// The events waiting in the outbox, oldest first.
+const queued = async () =>
+  (await OutboxModel.find().sort({ createdAt: 1, _id: 1 })).map(row => {
+    const [{ key, value }] = row.messages as { key: string; value: string }[];
+    return { topic: row.topic, key, event: JSON.parse(value) };
+  });
 const published = () => send.mock.calls.map(([{ topic, messages }]) => ({ topic, key: messages[0].key, event: JSON.parse(messages[0].value) }));
 
 const edit = async (body: Record<string, unknown>) => {
@@ -31,8 +39,9 @@ const edit = async (body: Record<string, unknown>) => {
 beforeAll(async () => {
   replset = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(replset.getUri());
-  await CandyModel.init();
+  await Promise.all([CandyModel.init(), OutboxModel.init()]);
 });
+afterEach(() => jest.restoreAllMocks());
 afterAll(async () => {
   await mongoose.disconnect();
   await replset.stop();
@@ -40,9 +49,10 @@ afterAll(async () => {
 beforeEach(async () => {
   jest.spyOn(console, 'log').mockImplementation(() => undefined);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  jest.spyOn(console, 'error').mockImplementation(() => undefined);
   send.mockReset();
   fakeRedis.reset();
-  await Promise.all([CandyModel.deleteMany({}), UserModel.deleteMany({})]);
+  await Promise.all([CandyModel.deleteMany({}), UserModel.deleteMany({}), OutboxModel.deleteMany({})]);
   await UserModel.create({ _id: vendorId, appId: 'vendor-1', email: 'v@example.com', name: 'v', role: 'vendor' });
   const candy = await CandyModel.create({
     name: 'gum',
@@ -63,7 +73,9 @@ describe('editing a candy', () => {
     const { res, next } = await edit({ price: 5 });
 
     expect(next).not.toHaveBeenCalled();
-    expect(published()).toEqual([{ topic: 'candy', key: 'candy-1', event: { ...listing, price: 5 } }]);
+    expect(await queued()).toEqual([{ topic: 'candy', key: 'candy-1', event: { ...listing, price: 5 } }]);
+    // The request only queues it; the relay sends it.
+    expect(send).not.toHaveBeenCalled();
     expect(res.send.mock.calls[0][0]).toMatchObject({ price: 5, photo: { url: 'u' } });
     expect(res.send.mock.calls[0][0].photo.publicId).toBeUndefined();
   });
@@ -73,25 +85,45 @@ describe('editing a candy', () => {
 
     expect(next).not.toHaveBeenCalled();
     expect((await CandyModel.findById(id).select('+photo.publicId'))?.photo).toMatchObject({ url: 'u', publicId: 'p' });
-    expect(published()[0].event.photo).toEqual({ url: 'u', publicId: 'p' });
+    expect((await queued())[0].event.photo).toEqual({ url: 'u', publicId: 'p' });
   });
 
   it('replaces both the photo and its ID when a new one is uploaded', async () => {
     await edit({ photo: { url: 'u2', publicId: 'p2' } });
 
-    expect(published()[0].event.photo).toEqual({ url: 'u2', publicId: 'p2' });
+    expect((await queued())[0].event.photo).toEqual({ url: 'u2', publicId: 'p2' });
   });
 
-  it('fails when the edit cannot be announced, and sending it again announces it', async () => {
-    send.mockRejectedValueOnce(new Error('kafka down'));
-    const failed = await edit({ price: 5 });
-    expect(failed.next).toHaveBeenCalledWith(expect.any(Error));
-    expect(failed.res.send).not.toHaveBeenCalled();
+  it('saves nothing when the outbox row cannot be written', async () => {
+    jest.spyOn(OutboxModel, 'create').mockRejectedValueOnce(new Error('outbox write failed'));
 
-    const retried = await edit({ price: 5 });
+    const { res, next } = await edit({ price: 5 });
 
-    expect(retried.next).not.toHaveBeenCalled();
-    expect(published()[1].event.price).toBe(5);
+    expect(next).toHaveBeenCalledWith(expect.any(Error));
+    expect(res.send).not.toHaveBeenCalled();
+    expect((await CandyModel.findById(id))?.price).toBe(2);
+    expect(await OutboxModel.countDocuments()).toBe(0);
+  });
+
+  it('sends two price edits made during a Kafka outage in the order they were made', async () => {
+    send.mockRejectedValue(new Error('kafka down'));
+    const first = await edit({ price: 5 });
+    await relayPendingRows();
+    const second = await edit({ price: 9 });
+    await relayPendingRows();
+
+    // Both edits succeed, and only the older event has been tried.
+    expect(first.next).not.toHaveBeenCalled();
+    expect(second.next).not.toHaveBeenCalled();
+    expect(published().map(({ event }) => event.price)).toEqual([5, 5]);
+    expect(await OutboxModel.countDocuments({ status: 'pending' })).toBe(2);
+
+    send.mockReset();
+    await relayPendingRows();
+    await relayPendingRows();
+
+    expect(published().map(({ event }) => event.price)).toEqual([5, 9]);
+    expect(await OutboxModel.countDocuments({ status: 'sent' })).toBe(2);
   });
 
   it('announces nothing for another vendor', async () => {
@@ -101,12 +133,57 @@ describe('editing a candy', () => {
     await controller.update(req as unknown as RequestWithUser, { send: jest.fn() } as unknown as Response, next);
 
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 403 }));
-    expect(send).not.toHaveBeenCalled();
+    expect(await OutboxModel.countDocuments()).toBe(0);
+  });
+});
+
+const create = async (name: string) => {
+  const res = { send: jest.fn() };
+  const next = jest.fn();
+  const req = { user: { _id: vendorId, appId: 'vendor-1' }, body: { name, description: 'd', price: 3, photo: { url: 'u', publicId: 'p' } } };
+  await controller.create(req as unknown as RequestWithUser, res as unknown as Response, next);
+  return { res, next };
+};
+
+describe('creating a candy', () => {
+  it('saves the candy and queues its event together', async () => {
+    const { res, next } = await create('mint');
+
+    expect(next).not.toHaveBeenCalled();
+    const { appId } = res.send.mock.calls[0][0];
+    expect(await queued()).toEqual([
+      {
+        topic: 'candy',
+        key: appId,
+        event: { appId, name: 'mint', description: 'd', price: 3, photo: { url: 'u', publicId: 'p' }, vendor: 'vendor-1' },
+      },
+    ]);
+  });
+
+  it('saves no candy when the outbox row cannot be written', async () => {
+    jest.spyOn(OutboxModel, 'create').mockRejectedValueOnce(new Error('outbox write failed'));
+
+    const { res, next } = await create('mint');
+
+    expect(next).toHaveBeenCalledWith(expect.any(Error));
+    expect(res.send).not.toHaveBeenCalled();
+    expect(await CandyModel.countDocuments({ name: 'mint' })).toBe(0);
+  });
+
+  it('answers 409 when the name is taken, on create and on edit', async () => {
+    const taken = expect.objectContaining({ status: 409, message: 'A candy with this name already exists' });
+
+    expect((await create('gum')).next).toHaveBeenCalledWith(taken);
+
+    await create('mint');
+    await OutboxModel.deleteMany({});
+    expect((await edit({ name: 'mint' })).next).toHaveBeenCalledWith(taken);
+    expect(await OutboxModel.countDocuments()).toBe(0);
   });
 });
 
 describe('republishing the catalog', () => {
-  it('announces every candy with its vendor, skipping unknown vendors', async () => {
+  it('queues every candy with its vendor, skipping unknown vendors', async () => {
     await CandyModel.create({
       name: 'orphan',
       description: 'd',
@@ -117,6 +194,6 @@ describe('republishing the catalog', () => {
     });
 
     expect(await republishCandies()).toEqual({ published: 1, skipped: 1 });
-    expect(published()).toEqual([{ topic: 'candy', key: 'candy-1', event: listing }]);
+    expect(await queued()).toEqual([{ topic: 'candy', key: 'candy-1', event: listing }]);
   });
 });

@@ -18,7 +18,7 @@ Services communicate by Kafka events (topics `user`, `candy`, `inventory.changed
 
 1. **Each service owns its own database.** A service never reads or writes another service's MongoDB collections. The copies you see (for example `order-service` has a `Candy` model) are local read replicas kept in sync over Kafka, not a license to reach into another service's data.
 2. **Cross-service data flows only through Kafka events or HTTP calls.** Do not add a direct database connection from one service to another's database.
-3. **Money and stock changes go through a transaction plus the outbox.** Order creation and stock changes must be atomic within the service and must not depend on a fire-and-forget `producer.send` after the fact. In `order-service`, write the outbox row inside the transaction and let the relay (`src/workers/outbox-relay.ts`) publish it; request handlers do not send to Kafka. Delivery is at least once, so consumers must dedupe on the `eventId` header. If you are changing checkout, preserve this. (See the hardening guide for the reasoning.)
+3. **Money and stock changes go through a transaction plus the outbox.** Order creation and stock changes must be atomic within the service and must not depend on a fire-and-forget `producer.send` after the fact. In `order-service`, write the outbox row inside the transaction and let the relay (`src/workers/outbox-relay.ts`) publish it; request handlers do not send to Kafka. `user-service` (`user` events) and `product-service` (`candy` events) do the same, and their relays also publish strictly oldest first, because those events carry no version. Delivery is at least once, so consumers must dedupe on the `eventId` header. If you are changing checkout, preserve this. (See the hardening guide for the reasoning.)
 4. **Never commit secrets.** Real keys live in `.env` files, which are gitignored. Do not inline keys, and do not un-ignore env files.
 
 ## How to run it locally
@@ -50,15 +50,15 @@ Env files, by service (note they differ):
 - `product-service` and `order-service` load `.env.development.local`.
 - `store-ui` uses `.env.local` (Next.js).
 
-`order-service` uses multi-document transactions, so `MONGO_URI` must point at a replica set (the dev compose runs a single-node `rs0`; use `?replicaSet=rs0`). A standalone Mongo fails with "Transaction numbers are only allowed on a replica set member".
+`user-service`, `product-service` and `order-service` use multi-document transactions, so each `MONGO_URI` must point at a replica set (the dev compose runs a single-node `rs0`; use `?replicaSet=rs0`). A standalone Mongo fails with "Transaction numbers are only allowed on a replica set member".
 
-In Kubernetes the same rule applies to the `mongo-uri` secret for `order-service` (see the comment in `helm-chart/values.yaml`; the chart does not deploy Mongo).
+In Kubernetes the same rule applies to the `mongo-uri` secrets for all three (see the comment in `helm-chart/values.yaml`; the chart does not deploy Mongo).
 
 Known rough edges: the Kafka broker comes from `KAFKA_URL` (falling back to `candyhouse-kafka:9092`, the Kubernetes name). `order-service` and the others connect to Kafka at boot in `server.ts`, so the broker and its topics must exist first.
 
 ## Testing
 
-- `product-service` and `order-service` use Jest (`yarn test`).
+- `user-service`, `product-service` and `order-service` use Jest (`yarn test`).
 - For anything involving transactions, use `mongodb-memory-server` started as a replica set (`MongoMemoryReplSet`); a standalone Mongo cannot run transactions.
 - Mock Stripe in tests; never hit the network.
 - Test controllers and routes with `supertest`. Do **not** import `server.ts` in a test, because it connects to Kafka at boot and will hang.

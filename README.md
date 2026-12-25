@@ -137,7 +137,7 @@ flowchart TD
 | **⚙️ Services** | Node.js, TypeScript, Express | REST APIs, health and readiness checks |
 | **📡 Messaging** | Apache Kafka (KRaft locally, Zookeeper in the Helm chart) | Events between services |
 | **💾 Redis** | Sentinel in Kubernetes, single instance locally | Product cache and rate limiting |
-| **🗄️ Database** | MongoDB, one database per service | order-service needs a replica set for transactions |
+| **🗄️ Database** | MongoDB, one database per service | the three services need a replica set for transactions |
 | **💳 Payments** | Stripe | PaymentIntents, webhooks, refunds |
 | **🖼️ Media** | Cloudinary | Product images |
 | **🔍 Observability** | Pino, Prometheus metrics, OpenTelemetry | JSON logs, a checkout SLO, tracing |
@@ -198,8 +198,8 @@ Each service reads its own env file, none of which is committed:
 
 | File | Needs |
 |---|---|
-| `user-service/.env` | `NODE_ENV=development`, `PORT=4000`, `MONGO_URI`, `JWT_SECRET`, `KAFKA_URL=localhost:9092` |
-| `product-service/.env.development.local` | `PORT=4001`, `SECRET_KEY`, `MONGO_URI`, `KAFKA_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER_NAME` |
+| `user-service/.env` | `NODE_ENV=development`, `PORT=4000`, `MONGO_URI` (ending `?replicaSet=rs0`), `JWT_SECRET`, `KAFKA_URL=localhost:9092` |
+| `product-service/.env.development.local` | `PORT=4001`, `SECRET_KEY`, `MONGO_URI` (ending `?replicaSet=rs0`), `KAFKA_URL`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `CLOUDINARY_FOLDER_NAME` |
 | `order-service/.env.development.local` | `PORT=4002`, `SECRET_KEY`, `MONGO_URI` (ending `?replicaSet=rs0`), `KAFKA_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` |
 | `store-ui/.env.local` | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` |
 
@@ -257,7 +257,7 @@ minikube start --memory=8192 --cpus=4 --disk-size=20g
 minikube addons enable ingress && minikube addons enable metrics-server
 ```
 
-Create the secrets the chart reads. Replace every value; order-service's MongoDB must be a replica set:
+Create the secrets the chart reads. Replace every value; the MongoDB for user-service, product-service and order-service must be a replica set:
 
 ```bash
 kubectl create secret generic jwt-secret --from-literal=secret=CHANGE_ME

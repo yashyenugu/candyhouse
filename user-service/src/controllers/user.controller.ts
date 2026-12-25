@@ -9,11 +9,19 @@ import {
   registerInputSchema,
 } from "../utils/schemas/user";
 import { z } from "zod";
-import { producer } from "../lib/kafka";
-import { currentRequestId } from "../lib/context";
-import { captureTraceContext } from "../lib/tracing";
+import mongoose from "mongoose";
+import { addUserEvent } from "../models/outbox.model";
+import { wakeOutboxRelay } from "../workers/outbox-relay";
 import { v4 as uuidv4 } from "uuid";
 
+
+const emailTaken = { message: "User with email already exists" };
+
+// Duplicate key on the unique email index: another sign-up with this email committed first.
+const isDuplicateEmail = (error: unknown): boolean => {
+  const { code, keyPattern } = (error ?? {}) as { code?: number; keyPattern?: Record<string, unknown> };
+  return code === 11000 && Boolean(keyPattern?.email);
+};
 
 // The role is bound here by the route, never read from the request body.
 // Admins are not creatable over HTTP at all; see src/scripts/seed-admin.ts.
@@ -26,39 +34,35 @@ const registerAs = (role: Role.User | Role.Vendor): ExpressResponse => async (re
     const existingUser = await UserModel.findOne({ email });
 
     if (existingUser) {
-      return res.status(400).json({
-        message: "User with email already exists",
-      });
+      return res.status(400).json(emailTaken);
     }
 
     // createCookie(user._id, req, res);
 
-    const user = await UserModel.create({
-      name,
-      email,
-      password,
-      role,
-      appId: uuidv4()
-    });
-
-    const message = JSON.stringify(user);
-    await producer.connect();
-    await producer.send({
-      topic: "user",
-      messages: [
-        {
-          value: message,
-          key: user.appId,
-          headers: { ...captureTraceContext(), ...(currentRequestId() ? { "x-request-id": currentRequestId() as string } : {}) },
-        },
-      ],
-    });
+    const appId = uuidv4();
+    // The account and the event announcing it commit together. The relay publishes it, so sign-up
+    // does not depend on Kafka being up.
+    const session = await mongoose.startSession();
+    let user!: InstanceType<typeof UserModel>;
+    try {
+      await session.withTransaction(async () => {
+        // With a session, create() needs an array or the session is ignored.
+        [user] = await UserModel.create([{ name, email, password, role, appId }], { session });
+        await addUserEvent(user, session);
+      });
+    } finally {
+      await session.endSession();
+    }
+    wakeOutboxRelay();
 
     res.status(201).json({
       ...(await issueSession(user.appId)),
       user,
     });
   } catch (err: any) {
+    if (isDuplicateEmail(err)) {
+      return res.status(400).json(emailTaken);
+    }
     next(err);
   }
 };

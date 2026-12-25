@@ -1,17 +1,17 @@
 import { NextFunction, Response } from 'express';
 import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { CandyController } from '@/controllers/candy.controller';
 import { RequestWithUser } from '@/interfaces/auth.interface';
 import CandyModel from '@/models/candy.model';
+import OutboxModel from '@/models/outbox.model';
 
 jest.mock('@/utils/redis', () => ({ invalidateCache: jest.fn().mockResolvedValue(undefined) }));
-const mockSend = jest.fn();
-jest.mock('@/lib/kafka', () => ({ producer: { connect: jest.fn(), send: (...args: unknown[]) => mockSend(...args) }, consumer: {} }));
+jest.mock('@/lib/kafka', () => ({ producer: {}, consumer: {} }));
 
 const controller = new CandyController();
 const user = { _id: new mongoose.Types.ObjectId(), appId: 'vendor-1' };
-let mongod: MongoMemoryServer;
+let mongod: MongoMemoryReplSet;
 
 const run = async (handler: (req: RequestWithUser, res: Response, next: NextFunction) => Promise<void>, req: object) => {
   const res = { send: jest.fn(), status: jest.fn().mockReturnThis() };
@@ -22,8 +22,10 @@ const run = async (handler: (req: RequestWithUser, res: Response, next: NextFunc
 const body = { name: 'mint', description: 'd', price: 2, photo: { url: 'u', publicId: 'p' }, quantity: 99, displayStock: 99, stockVersion: 99 };
 
 beforeAll(async () => {
-  mongod = await MongoMemoryServer.create();
+  // Candy writes use a transaction, which needs a replica set.
+  mongod = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(mongod.getUri());
+  await Promise.all([CandyModel.init(), OutboxModel.init()]);
 });
 afterAll(async () => {
   await mongoose.disconnect();
@@ -31,7 +33,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   jest.clearAllMocks();
-  await CandyModel.deleteMany({});
+  await Promise.all([CandyModel.deleteMany({}), OutboxModel.deleteMany({})]);
 });
 
 describe('vendors cannot set stock', () => {
@@ -40,7 +42,8 @@ describe('vendors cannot set stock', () => {
 
     expect(next).not.toHaveBeenCalled();
     expect((await CandyModel.findOne())?.displayStock).toBe(0);
-    const published = JSON.parse(mockSend.mock.calls[0][0].messages[0].value);
+    const [message] = (await OutboxModel.findOne())?.messages as { value: string }[];
+    const published = JSON.parse(message.value);
     expect(published).toMatchObject({ name: 'mint', vendor: 'vendor-1' });
     expect(published).not.toHaveProperty('displayStock');
     expect(published).not.toHaveProperty('quantity');

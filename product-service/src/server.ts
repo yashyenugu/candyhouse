@@ -15,6 +15,7 @@ import { ImageRoutes as ImageRoute } from './routes/image.route';
 
 import { startMetricsServer } from './lib/metrics';
 import { handlingMessage } from './lib/messaging';
+import { startOutboxRelay, stopOutboxRelay } from './workers/outbox-relay';
 
 const start = async () => {
   ValidateEnv();
@@ -27,6 +28,8 @@ const start = async () => {
   const server = app.listen();
   lifecycle.handleSignals(server, [
     { name: 'kafka consumer', close: () => consumer.disconnect() },
+    // Before the producer, so the row being published is finished first.
+    { name: 'outbox relay', close: stopOutboxRelay },
     { name: 'kafka producer', close: () => producer.disconnect() },
     { name: 'mongo', close: () => mongoose.disconnect() },
     { name: 'metrics', close: async () => metrics.close() },
@@ -38,6 +41,7 @@ const start = async () => {
 
   await consumer.connect();
   await producer.connect();
+  startOutboxRelay();
   // From the beginning when this group is new: an event published before it first joined would otherwise
   // never arrive. Replays are harmless: users are upserted, and older stock versions are ignored.
   await consumer.subscribe({ topics: ['user', 'inventory.changed'], fromBeginning: true });
