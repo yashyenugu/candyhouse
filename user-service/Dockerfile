@@ -10,11 +10,13 @@ WORKDIR /app
 # Install Node Package
 RUN yarn install
 
+# Compile once, here, so a new container starts in seconds and does not spend CPU compiling.
+RUN yarn -s build
+
 # Set Env
 ENV NODE_ENV production
 EXPOSE 3000
 
 # Cmd script
-# "exec" makes node the main process, so it receives SIGTERM and can shut down cleanly.
-# Build output is shown only if the build fails, so a running container logs nothing but JSON.
-CMD ["sh", "-c", "yarn -s build > /tmp/build.log 2>&1 || { cat /tmp/build.log; exit 1; }; exec node dist/index.js"]
+# node is the main process, so it receives SIGTERM and can shut down cleanly.
+CMD ["node", "dist/index.js"]
