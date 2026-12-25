@@ -6,7 +6,10 @@ metadata:
     app: {{ .Values.storeUI.name }}
     {{- include "candyhouse.labels" (dict "name" .Values.storeUI.name "Release" .Release) | nindent 4 }}
 spec:
+  # Left out under autoscaling, so an upgrade does not undo what the autoscaler decided.
+  {{- if not .Values.storeUI.autoscaling.enabled }}
   replicas: {{ .Values.storeUI.replicas }}
+  {{- end }}
   selector:
     matchLabels:
       app: {{ .Values.storeUI.name }}

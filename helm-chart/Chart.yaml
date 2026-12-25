@@ -28,3 +28,4 @@ dependencies:
   - name: redis
     version: "20.11.4"
     repository: "https://charts.bitnami.com/bitnami"
+    condition: redis.deploy

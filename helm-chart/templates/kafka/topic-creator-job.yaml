@@ -1,31 +1,31 @@
-# {{- if and .Values.kafka.enabled .Values.kafka.topics }}
-# apiVersion: batch/v1
-# kind: Job
-# metadata:
-#   name: {{ .Values.kafka.name }}-topic-creator
-#   annotations:
-#     "helm.sh/hook": post-install,post-upgrade
-#     "helm.sh/hook-delete-policy": hook-succeeded
-# spec:
-#   template:
-#     spec:
-#       containers:
-#       - name: topic-creator
-#         image: "{{ .Values.kafka.image.repository }}:{{ .Values.kafka.image.tag }}"
-#         command:
-#         - /bin/bash
-#         - -c
-#         - |
-#           echo "Waiting for Kafka to be ready..."
-#           sleep 30
-#           {{- range .Values.kafka.topics }}
-#           kafka-topics --bootstrap-server {{ $.Values.kafka.name }}:{{ $.Values.kafka.service.port }} \
-#             --create --if-not-exists \
-#             --topic {{ .name }} \
-#             --partitions {{ .partitions }} \
-#             --replication-factor {{ .replicationFactor }}
-#           {{- end }}
-#           echo "All topics created successfully!"
-#       restartPolicy: OnFailure
-#   backoffLimit: 5
-# {{- end }} 
+{{- if and .Values.kafka.enabled .Values.kafka.topics }}
+# An ordinary Job, not a post-install hook: with `helm install --wait` a hook would run only after the
+# services are ready. A Job cannot be changed in place, so each revision gets its own.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Values.kafka.name }}-topics-{{ .Release.Revision }}
+  labels:
+    app: {{ .Values.kafka.name }}-topics
+spec:
+  backoffLimit: 5
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      containers:
+      - name: topic-creator
+        image: "{{ .Values.kafka.image.repository }}:{{ .Values.kafka.image.tag }}"
+        imagePullPolicy: {{ .Values.kafka.image.pullPolicy }}
+        command: ["/bin/sh", "-ec"]
+        args:
+        - |
+          topics=/opt/kafka/bin/kafka-topics.sh
+          broker={{ .Values.kafka.name }}:{{ .Values.kafka.service.port }}
+          until $topics --bootstrap-server $broker --list >/dev/null 2>&1; do sleep 2; done
+          {{- range .Values.kafka.topics }}
+          $topics --bootstrap-server $broker --create --if-not-exists \
+            --topic {{ .name }} --partitions {{ .partitions }} --replication-factor {{ .replicationFactor }}
+          {{- end }}
+{{- end }}

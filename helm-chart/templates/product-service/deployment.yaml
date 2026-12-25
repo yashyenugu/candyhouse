@@ -6,7 +6,10 @@ metadata:
     app: {{ .Values.productService.name }}
     {{- include "candyhouse.labels" (dict "name" .Values.productService.name "Release" .Release) | nindent 4 }}
 spec:
+  # Left out under autoscaling, so an upgrade does not undo what the autoscaler decided.
+  {{- if not .Values.productService.autoscaling.enabled }}
   replicas: {{ .Values.productService.replicas }}
+  {{- end }}
   selector:
     matchLabels:
       app: {{ .Values.productService.name }}
@@ -15,12 +18,23 @@ spec:
       labels:
         app: {{ .Values.productService.name }}
     spec:
-      # Longer than the 25s the service allows itself to drain.
-      terminationGracePeriodSeconds: 30
+      # Longer than the preStop sleep plus the 25s the service allows itself to drain.
+      terminationGracePeriodSeconds: 40
+      # The Debian-based images send the IPv4 and IPv6 lookups of a name over one socket, and a reply can
+      # be lost, which stalls the lookup for 5s: as long as the MongoDB and Redis connect timeouts, so a
+      # new pod exits and restarts. This makes the resolver retry on a new socket.
+      dnsConfig:
+        options:
+          - name: single-request-reopen
       containers:
       - name: {{ .Values.productService.name }}
         image: "{{ .Values.productService.image.repository }}:{{ .Values.productService.image.tag }}"
         imagePullPolicy: {{ .Values.productService.image.pullPolicy }}
+        # Keep serving while the pod is taken out of the Service and ingress, before SIGTERM.
+        lifecycle:
+          preStop:
+            exec:
+              command: ["sleep", "5"]
         ports:
         - containerPort: {{ .Values.productService.service.targetPort }}
         - name: metrics
@@ -35,10 +49,7 @@ spec:
         - name: NODE_ENV
           value: {{ .Values.global.environment }}
         # The product cache lives in Redis, which requires a password.
-        - name: REDIS_USE_SENTINEL
-          value: "true"
-        - name: REDIS_PASSWORD
-          value: "{{ .Values.redis.auth.password }}"
+        {{- include "candyhouse.redisEnv" . | nindent 8 }}
         - name: PORT
           value: "{{ .Values.productService.service.targetPort }}"
         - name: LOG_FORMAT
@@ -95,5 +106,7 @@ spec:
           httpGet:
             path: /readyz
             port: {{ .Values.productService.service.targetPort }}
-          initialDelaySeconds: 10
-          periodSeconds: 10
+          initialDelaySeconds: 3
+          periodSeconds: 3
+          # About 30s of failures before traffic is withdrawn.
+          failureThreshold: 10
