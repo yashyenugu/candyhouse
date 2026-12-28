@@ -34,6 +34,15 @@ development/k8s/smoke.sh
 kubectl --context candyhouse-scale top pods
 ```
 
+## Autoscaling
+
+product-service and order-service each run 1 to 5 pods. A pod is added when average CPU passes 60% of the
+pod's request, and removed after about 5 minutes of low load. To watch:
+
+```bash
+while true; do clear; kubectl --context candyhouse-scale get hpa,pods; sleep 3; done
+```
+
 ## Remove
 
 ```bash

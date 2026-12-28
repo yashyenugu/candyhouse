@@ -28,6 +28,13 @@ if [ "$context" != "$PROFILE" ]; then
 fi
 kube() { kubectl --context "$PROFILE" "$@"; }
 
+# The autoscaler needs CPU readings, and minikube takes them once a minute: too slow to add a pod before a
+# fast rise in traffic takes the only one down. Read every 15 s, the metrics-server default.
+args="$(kube -n kube-system get deployment metrics-server -o jsonpath='{.spec.template.spec.containers[0].args}')"
+kube -n kube-system patch deployment metrics-server --type=json \
+  -p "[{\"op\":\"replace\",\"path\":\"/spec/template/spec/containers/0/args\",\"value\":${args/metric-resolution=60s/metric-resolution=15s}}]"
+kube -n kube-system rollout status deployment/metrics-server --timeout=5m
+
 for service in user-service product-service order-service; do
   docker build -t "yashyenugu/$service:$TAG" "$service"
   minikube -p "$PROFILE" image load --overwrite=true "yashyenugu/$service:$TAG"

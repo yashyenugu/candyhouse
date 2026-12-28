@@ -25,10 +25,15 @@ orderService:
     enabled: false
   resources: *backend-resources
   stripeApiBase: http://fake-stripe:12111
+  # 1 to 5 pods, adding one when average CPU passes 60% of the request (the chart's defaults).
+  autoscaling:
+    enabled: true
 
 productService:
   image: *local-image
   resources: *backend-resources
+  autoscaling:
+    enabled: true
 
 # Its service addresses point at localhost, so it cannot work inside the cluster.
 storeUI:
